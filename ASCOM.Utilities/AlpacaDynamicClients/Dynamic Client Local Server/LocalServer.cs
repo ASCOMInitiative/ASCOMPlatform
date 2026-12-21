@@ -611,6 +611,7 @@ namespace ASCOM.DynamicClients
                             {
                                 clsIdKey.SetValue(null, progId);
                                 clsIdKey.SetValue("AppId", localServerAppId);
+                                clsIdKey.SetValue("PreferredServerBitness", Environment.Is64BitProcess ? 2 : 1, RegistryValueKind.DWord);
                                 using (RegistryKey implementedCategoriesKey = clsIdKey.CreateSubKey("Implemented Categories"))
                                 {
                                     implementedCategoriesKey.CreateSubKey("{62C8FE65-4EBB-45e7-B440-6E39B2CDBF29}");
