@@ -29,22 +29,35 @@
 		<Copyright>Copyright © The ASCOM Initiative 2026</Copyright>
 		<AssemblyVersion>7.0.0.0</AssemblyVersion>
 		<FileVersion>7.0.0.0</FileVersion>
-		<PlatformTarget>x64</PlatformTarget>
-		<OutputPath>bin\$(Configuration)\</OutputPath>
+		<OutputPath>bin\$(Configuration)\$(PlatformTarget)\</OutputPath>
 		<PreBuildEvent />
-		<PostBuildEvent />
 		<PreBuildEvent />
-		<PostBuildEvent />
 		<PreBuildEvent />
-		<PostBuildEvent />
+		<Platforms>AnyCPU;x64;x86</Platforms>
 	</PropertyGroup>
 	<PropertyGroup Condition=" '$(Configuration)|$(Platform)' == 'Debug|AnyCPU' ">
 		<DebugType>embedded</DebugType>
 		<CodeAnalysisRuleSet>MinimumRecommendedRules.ruleset</CodeAnalysisRuleSet>
 	</PropertyGroup>
+	<PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Debug|x86'">
+	  <DebugType>embedded</DebugType>
+	  <CodeAnalysisRuleSet>MinimumRecommendedRules.ruleset</CodeAnalysisRuleSet>
+	</PropertyGroup>
+	<PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">
+	  <DebugType>embedded</DebugType>
+	  <CodeAnalysisRuleSet>MinimumRecommendedRules.ruleset</CodeAnalysisRuleSet>
+	</PropertyGroup>
 	<PropertyGroup Condition=" '$(Configuration)|$(Platform)' == 'Release|AnyCPU' ">
 		<DebugType>embedded</DebugType>
 		<Optimize>False</Optimize>
+	</PropertyGroup>
+	<PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Release|x86'">
+	  <DebugType>embedded</DebugType>
+	  <Optimize>False</Optimize>
+	</PropertyGroup>
+	<PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Release|x64'">
+	  <DebugType>embedded</DebugType>
+	  <Optimize>False</Optimize>
 	</PropertyGroup>
 	<PropertyGroup>
 		<SignAssembly>true</SignAssembly>
@@ -54,7 +67,6 @@
 	</PropertyGroup>
 	<PropertyGroup>
 		<PreBuildEvent />
-		<PostBuildEvent />
 		<RootNamespace>ASCOM.DynamicClients</RootNamespace>
 	</PropertyGroup>
 	<ItemGroup>
@@ -92,4 +104,7 @@
 	<ItemGroup>
 	  <Reference Include="System.Security" />
 	</ItemGroup>
+	<Target Name="PostBuild" AfterTargets="PostBuildEvent">
+	  <Exec Command="&quot;C:\Program Files\Microsoft Visual Studio\18\Community\VC\Tools\MSVC\14.52.37025\bin\Hostx64\x64\editbin.exe&quot; /LARGEADDRESSAWARE &quot;$(TargetPath)&quot;" />
+	</Target>
 </Project>
