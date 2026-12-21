@@ -115,25 +115,10 @@ C:\ASCOM Build\Export\ASCOM.Utilities\AlpacaDynamicClients\ASCOM.AlpacaDynamicCl
 C:\ASCOM Build\Export\ASCOM.Utilities\AlpacaDynamicClients\ASCOM.AlpacaDynamicClientManager\bin\Release\net472\System.Text.Encodings.Web.dll
 C:\ASCOM Build\Export\ASCOM.Utilities\AlpacaDynamicClients\ASCOM.AlpacaDynamicClientManager\bin\Release\net472\System.Text.Json.dll
 C:\ASCOM Build\Export\ASCOM.Utilities\AlpacaDynamicClients\ASCOM.AlpacaDynamicClientManager\bin\Release\net472\System.Threading.Tasks.Extensions.dll
-C:\ASCOM Build\Export\ASCOM.Utilities\AlpacaDynamicClients\Dynamic Client Local Server\bin\Release\net472\ASCOM.Alpaca.dll
-C:\ASCOM Build\Export\ASCOM.Utilities\AlpacaDynamicClients\Dynamic Client Local Server\bin\Release\net472\ASCOM.Com.dll
-C:\ASCOM Build\Export\ASCOM.Utilities\AlpacaDynamicClients\Dynamic Client Local Server\bin\Release\net472\ASCOM.Common.dll
-C:\ASCOM Build\Export\ASCOM.Utilities\AlpacaDynamicClients\Dynamic Client Local Server\bin\Release\net472\ASCOM.DeviceInterfaces.dll
-C:\ASCOM Build\Export\ASCOM.Utilities\AlpacaDynamicClients\Dynamic Client Local Server\bin\Release\net472\ASCOM.Exceptions.dll
-C:\ASCOM Build\Export\ASCOM.Utilities\AlpacaDynamicClients\Dynamic Client Local Server\bin\Release\net472\ASCOM.Tools.dll
-C:\ASCOM Build\Export\ASCOM.Utilities\AlpacaDynamicClients\Dynamic Client Local Server\bin\Release\net472\DynamicClientServer.exe
-C:\ASCOM Build\Export\ASCOM.Utilities\AlpacaDynamicClients\Dynamic Client Local Server\bin\Release\net472\Microsoft.Bcl.AsyncInterfaces.dll
-C:\ASCOM Build\Export\ASCOM.Utilities\AlpacaDynamicClients\Dynamic Client Local Server\bin\Release\net472\Microsoft.Win32.Registry.dll
-C:\ASCOM Build\Export\ASCOM.Utilities\AlpacaDynamicClients\Dynamic Client Local Server\bin\Release\net472\System.Buffers.dll
-C:\ASCOM Build\Export\ASCOM.Utilities\AlpacaDynamicClients\Dynamic Client Local Server\bin\Release\net472\System.IO.Pipelines.dll
-C:\ASCOM Build\Export\ASCOM.Utilities\AlpacaDynamicClients\Dynamic Client Local Server\bin\Release\net472\System.Memory.dll
-C:\ASCOM Build\Export\ASCOM.Utilities\AlpacaDynamicClients\Dynamic Client Local Server\bin\Release\net472\System.Numerics.Vectors.dll
-C:\ASCOM Build\Export\ASCOM.Utilities\AlpacaDynamicClients\Dynamic Client Local Server\bin\Release\net472\System.Runtime.CompilerServices.Unsafe.dll
-C:\ASCOM Build\Export\ASCOM.Utilities\AlpacaDynamicClients\Dynamic Client Local Server\bin\Release\net472\System.Security.AccessControl.dll
-C:\ASCOM Build\Export\ASCOM.Utilities\AlpacaDynamicClients\Dynamic Client Local Server\bin\Release\net472\System.Security.Principal.Windows.dll
-C:\ASCOM Build\Export\ASCOM.Utilities\AlpacaDynamicClients\Dynamic Client Local Server\bin\Release\net472\System.Text.Encodings.Web.dll
-C:\ASCOM Build\Export\ASCOM.Utilities\AlpacaDynamicClients\Dynamic Client Local Server\bin\Release\net472\System.Text.Json.dll
-C:\ASCOM Build\Export\ASCOM.Utilities\AlpacaDynamicClients\Dynamic Client Local Server\bin\Release\net472\System.Threading.Tasks.Extensions.dll
+C:\ASCOM Build\Export\ASCOM.Utilities\AlpacaDynamicClients\Dynamic Client Local Server\bin\Release\x86\net472\*.dll
+C:\ASCOM Build\Export\ASCOM.Utilities\AlpacaDynamicClients\Dynamic Client Local Server\bin\Release\x86\net472\*.exe
+C:\ASCOM Build\Export\ASCOM.Utilities\AlpacaDynamicClients\Dynamic Client Local Server\bin\Release\x64\net472\*.dll
+C:\ASCOM Build\Export\ASCOM.Utilities\AlpacaDynamicClients\Dynamic Client Local Server\bin\Release\x64\net472\*.exe
 C:\ASCOM Build\Export\Drivers and Simulators\ASCOM Device Hub\DeviceHub\bin\Release\ASCOM.DeviceHub.exe
 C:\ASCOM Build\Export\Drivers and Simulators\ASCOM Device Hub\DeviceHub\bin\Release\MvvmMessenger.dll
 C:\ASCOM Build\Export\Drivers and Simulators\ASCOM Device Hub\DeviceHub\bin\Release\PresentationFramework.Aero.dll
