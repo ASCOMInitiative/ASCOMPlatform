@@ -602,7 +602,7 @@ namespace ASCOM.DynamicClients
                     LogMessage("RegisterObjects", $"Assembly title: {assemblyTitle}, ASembly description: {assemblyDescription}, CLSID: {clsId}, ProgID: {progId}, Device type: {deviceType}");
 
 
-                    // Register each CLSID and ProgID in every registry view so 32-bit and 64-bit clients can activate the same AnyCPU local server.
+                    // Register each CLSID and ProgID in every registry view so 32-bit and 64-bit clients can activate the same x64 local server. The server must be built as x64 (or x86), not AnyCPU, because COM activation hangs if the EXE's PE format doesn't match the bitness of the running process.
                     foreach (RegistryView registryView in GetRegistryViews())
                     {
                         using (RegistryKey classesRoot = RegistryKey.OpenBaseKey(RegistryHive.ClassesRoot, registryView))
@@ -611,7 +611,6 @@ namespace ASCOM.DynamicClients
                             {
                                 clsIdKey.SetValue(null, progId);
                                 clsIdKey.SetValue("AppId", localServerAppId);
-                                clsIdKey.SetValue("PreferredServerBitness", Environment.Is64BitProcess ? 2 : 1, RegistryValueKind.DWord);
                                 using (RegistryKey implementedCategoriesKey = clsIdKey.CreateSubKey("Implemented Categories"))
                                 {
                                     implementedCategoriesKey.CreateSubKey("{62C8FE65-4EBB-45e7-B440-6E39B2CDBF29}");
