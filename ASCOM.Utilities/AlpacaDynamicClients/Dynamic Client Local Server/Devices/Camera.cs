@@ -784,6 +784,8 @@ namespace ASCOM.DynamicClients
         {
             get
             {
+                // Increment the image count on the server to ensure that the server knows that an image has been retrieved
+                Server.IncrementImageCount();
                 return client.ImageArray;
             }
         }
@@ -792,6 +794,8 @@ namespace ASCOM.DynamicClients
         {
             get
             {
+                // Increment the image count on the server to ensure that the server knows that an image has been retrieved
+                Server.IncrementImageCount();
                 return client.ImageArrayVariant;
             }
         }

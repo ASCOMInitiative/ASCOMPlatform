@@ -24,6 +24,9 @@ namespace ASCOM.DynamicClients
 
         private const string PROFILE_VALUE_NAME_COM_GUID = "COM Guid"; // This value must match the same named constant in the ASCOM.Utilities project ChooserForm.vb file
         private const string DRIVER_PROGID_BASE = "ASCOM.AlpacaDynamic"; // This value must match the same named constant in the ASCOM.Utilities project ChooserForm.vb file
+        private const string REGISTRY_UTILITIES_FOLDER = @"HKEY_CURRENT_USER\Software\ASCOM\Utilities"; // This value must match the same named constant in the ASCOM.Utilities project ChooserForm.vb file
+        private const string TRACE_UTIL = "Trace Util";
+        private const string TRACE_UTIL_DEFAULT = "False";
 
         #endregion
 
@@ -56,57 +59,72 @@ namespace ASCOM.DynamicClients
             Application.ThreadException += new ThreadExceptionEventHandler(Application_ThreadException);
             AppDomain.CurrentDomain.UnhandledException += new UnhandledExceptionEventHandler(CurrentDomain_UnhandledException);
 
+            // Initialise variable to hold trace enabled state
+            bool traceUtil = true;
+
+            // Try to get the current trace state from the user's registry, enable logging if anything goes wrong.
+            try
+            {
+                traceUtil = Convert.ToBoolean(Registry.GetValue(REGISTRY_UTILITIES_FOLDER, TRACE_UTIL, TRACE_UTIL_DEFAULT)); // Read the logging status from the user's registry.
+            }
+            catch (Exception)
+            {
+                traceUtil = true;
+            }
+
             // Create a trace logger for the local server.
             TL = new TraceLogger("DynamicDriver.LocalServer", true)
             {
-                Enabled = true // Enable to debug local server operation (not usually required). Drivers have their own independent trace loggers.
+                Enabled = traceUtil // Enable if required.
             };
-            TL?.LogMessage("Main", $"Server started - Running as a {(Environment.Is64BitProcess ? "64bit" : "32bit")} process");
+
+            // Log the start of the local server
+            LogMessage("Main", $"Server started - Running as a {(Environment.Is64BitProcess ? "64bit" : "32bit")} process");
 
             // Load driver COM assemblies and get types, ending the program if something goes wrong.
-            TL?.LogMessage("Main", $"Loading drivers");
+            LogMessage("Main", $"Loading drivers");
             if (!PopulateListOfAscomDrivers()) return;
 
             // Process command line arguments e.g. to Register/Unregister drivers, ending the program if required.
-            TL?.LogMessage("Main", $"Processing command-line arguments");
+            LogMessage("Main", $"Processing command-line arguments");
             if (!ProcessArguments(args)) return;
 
             // Initialize variables.
-            TL?.LogMessage("Main", $"Initialising variables");
+            LogMessage("Main", $"Initialising variables");
             driversInUseCount = 0;
             serverLockCount = 0;
             mainThreadId = GetCurrentThreadId();
             Thread.CurrentThread.Name = "DynamicDriver Local Server Thread";
 
             // Create and configure the local server host form that runs the Windows message loop required to support driver operation
-            TL?.LogMessage("Main", $"Creating host form");
+            LogMessage("Main", $"Creating host form");
             Application.EnableVisualStyles();
             Application.SetCompatibleTextRenderingDefault(false);
             localServerMainForm = new LocalServerForm();
             if (startedByCOM) localServerMainForm.WindowState = FormWindowState.Minimized;
 
             // Register the class factories of the served objects
-            TL?.LogMessage("Main", $"Registering class factories");
+            LogMessage("Main", $"Registering class factories");
             RegisterClassFactories();
 
             // Start the garbage collection thread.
-            TL?.LogMessage("Main", $"Starting garbage collection");
+            LogMessage("Main", $"Starting garbage collection");
             StartGarbageCollection(10000);
-            TL?.LogMessage("Main", $"Garbage collector thread started");
+            LogMessage("Main", $"Garbage collector thread started");
 
             // Start the message loop to serialize incoming calls to the served driver COM objects.
             try
             {
-                TL?.LogMessage("Main", $"Starting main form");
+                LogMessage("Main", $"Starting main form");
                 Application.Run(localServerMainForm);
-                TL?.LogMessage("Main", $"Main form has ended");
+                LogMessage("Main", $"Main form has ended");
             }
             finally
             {
                 // Revoke the class factories immediately without waiting until the thread has stopped
-                TL?.LogMessage("Main", $"Revoking class factories");
+                LogMessage("Main", $"Revoking class factories");
                 RevokeClassFactories();
-                TL?.LogMessage("Main", $"Class factories revoked");
+                LogMessage("Main", $"Class factories revoked");
 
                 // No new connections are now possible and the local server is irretrievably shutting down, so release resources in the Hardware classes
                 try
@@ -119,7 +137,7 @@ namespace ASCOM.DynamicClients
                     {
                         try
                         {
-                            TL?.LogMessage("Main", $"Hardware disposal - Found type: {type.Name}");
+                            LogMessage("Main", $"Hardware disposal - Found type: {type.Name}");
 
                             // Get the HardwareClassAttribute attribute if present on this type
                             object[] attrbutes = type.GetCustomAttributes(typeof(HardwareClassAttribute), false);
@@ -127,7 +145,7 @@ namespace ASCOM.DynamicClients
                             // Check to see if this type has the HardwareClass attribute, which indicates that this is a hardware class.
                             if (attrbutes.Length > 0) // There is a HardwareClass attribute so call its Dispose() method
                             {
-                                TL?.LogMessage("Main", $"  {type.Name} is a hardware class");
+                                LogMessage("Main", $"  {type.Name} is a hardware class");
 
                                 // Only process static classes that don't have instances here.
                                 if (type.IsAbstract & type.IsSealed) // This type is a static class
@@ -138,40 +156,40 @@ namespace ASCOM.DynamicClients
                                     // If the method is found call it
                                     if (disposeMethod != null) // a public Dispose() method was found
                                     {
-                                        TL?.LogMessage("Main", $"  Calling method {disposeMethod.Name} in static class {type.Name}...");
+                                        LogMessage("Main", $"  Calling method {disposeMethod.Name} in static class {type.Name}...");
 
                                         // Now call Dispose()
                                         disposeMethod.Invoke(null, null);
-                                        TL?.LogMessage("Main", $"  {disposeMethod.Name} method called OK.");
+                                        LogMessage("Main", $"  {disposeMethod.Name} method called OK.");
                                     }
                                     else // No public Dispose method was found
                                     {
-                                        TL?.LogMessage("Main", $"  The {disposeMethod.Name} method does not contain a public Dispose() method.");
+                                        LogMessage("Main", $"  The {disposeMethod.Name} method does not contain a public Dispose() method.");
                                     }
                                 }
                                 else
                                 {
-                                    TL?.LogMessage("Main", $"  Ignoring type {type.Name} because it is not static.");
+                                    LogMessage("Main", $"  Ignoring type {type.Name} because it is not static.");
                                 }
                             }
                         }
                         catch (Exception ex)
                         {
-                            TL?.LogMessage("Main", $"Exception (inner) when disposing of hardware class.\r\n{ex}");
+                            LogMessage("Main", $"Exception (inner) when disposing of hardware class.\r\n{ex}");
                         }
                     }
                 }
                 catch (Exception ex)
                 {
-                    TL?.LogMessage("Main", $"Exception (outer) when disposing of hardware class.\r\n{ex}");
+                    LogMessage("Main", $"Exception (outer) when disposing of hardware class.\r\n{ex}");
                 }
 
                 // Now stop the Garbage Collector thread.
-                TL?.LogMessage("Main", $"Stopping garbage collector");
+                LogMessage("Main", $"Stopping garbage collector");
                 StopGarbageCollection();
             }
 
-            TL?.LogMessage("Main", $"Local server closing");
+            LogMessage("Main", $"Local server closing");
             TL.Dispose();
 
         }
@@ -220,7 +238,7 @@ namespace ASCOM.DynamicClients
         public static int IncrementObjectCount()
         {
             int newCount = Interlocked.Increment(ref driversInUseCount); // Increment the object count.
-            TL?.LogMessage("IncrementObjectCount", $"New object count: {newCount}");
+            LogMessage("IncrementObjectCount", $"New object count: {newCount}");
 
             return newCount;
         }
@@ -232,7 +250,7 @@ namespace ASCOM.DynamicClients
         public static int DecrementObjectCount()
         {
             int newCount = Interlocked.Decrement(ref driversInUseCount); // Decrement the object count.
-            TL?.LogMessage("DecrementObjectCount", $"New object count: {newCount}");
+            LogMessage("DecrementObjectCount", $"New object count: {newCount}");
 
             return newCount;
         }
@@ -258,7 +276,7 @@ namespace ASCOM.DynamicClients
         public static int IncrementServerLockCount()
         {
             int newCount = Interlocked.Increment(ref serverLockCount); // Increment the server lock count for this server.
-            TL?.LogMessage("IncrementServerLockCount", $"New server lock count: {newCount}");
+            LogMessage("IncrementServerLockCount", $"New server lock count: {newCount}");
 
             return newCount;
         }
@@ -270,7 +288,7 @@ namespace ASCOM.DynamicClients
         public static int DecrementServerLockLock()
         {
             int newCount = Interlocked.Decrement(ref serverLockCount); // Decrement the server lock count for this server.
-            TL?.LogMessage("DecrementServerLockLock", $"New server lock count: {newCount}");
+            LogMessage("DecrementServerLockLock", $"New server lock count: {newCount}");
             return newCount;
         }
 
@@ -284,12 +302,12 @@ namespace ASCOM.DynamicClients
         {
             lock (lockObject)
             {
-                TL?.LogMessage("ExitIf", $"Object count: {ObjectCount}, Server lock count: {serverLockCount}");
+                LogMessage("ExitIf", $"Object count: {ObjectCount}, Server lock count: {serverLockCount}");
                 if ((ObjectCount <= 0) && (ServerLockCount <= 0))
                 {
                     if (startedByCOM)
                     {
-                        TL?.LogMessage("ExitIf", $"Server started by COM so shutting down the Windows message loop on the main process to end the local server.");
+                        LogMessage("ExitIf", $"Server started by COM so shutting down the Windows message loop on the main process to end the local server.");
 
                         UIntPtr wParam = new UIntPtr(0);
                         IntPtr lParam = new IntPtr(0);
@@ -323,29 +341,29 @@ namespace ASCOM.DynamicClients
                 // Iterate over the types identifying those which are drivers
                 foreach (Type type in types)
                 {
-                    TL?.LogMessage("PopulateListOfAscomDrivers", $"Found type: {type.Name}");
+                    LogMessage("PopulateListOfAscomDrivers", $"Found type: {type.Name}");
 
                     // Check to see if this type has the ServedClassName attribute, which indicates that this is a driver class.
                     object[] attrbutes = type.GetCustomAttributes(typeof(ServedClassNameAttribute), false);
                     if (attrbutes.Length > 0) // There is a ServedClassName attribute on this class so it is a driver
                     {
-                        TL?.LogMessage("PopulateListOfAscomDrivers", $"  {type.Name} is a driver assembly");
+                        LogMessage("PopulateListOfAscomDrivers", $"  {type.Name} is a driver assembly");
                         driverTypes.Add(type); // Add the driver type to the list
                     }
                 }
                 TL.BlankLine();
 
                 // Log discovered drivers
-                TL?.LogMessage("PopulateListOfAscomDrivers", $"Found {driverTypes.Count} drivers");
+                LogMessage("PopulateListOfAscomDrivers", $"Found {driverTypes.Count} drivers");
                 foreach (Type type in driverTypes)
                 {
-                    TL?.LogMessage("PopulateListOfAscomDrivers", $"Found Driver : {type.Name} {type.GetTypeInfo().CustomAttributes.First()}");
+                    LogMessage("PopulateListOfAscomDrivers", $"Found Driver : {type.Name} {type.GetTypeInfo().CustomAttributes.First()}");
                 }
                 TL.BlankLine();
             }
             catch (Exception e)
             {
-                TL?.LogMessage("PopulateListOfAscomDrivers", $"Exception: {e}");
+                LogMessage("PopulateListOfAscomDrivers", $"Exception: {e}");
                 MessageBox.Show($"Failed to load served COM class assembly from within this local server - {e.Message}", "Alpaca Dynamic Local Server", MessageBoxButtons.OK, MessageBoxIcon.Stop);
                 return false;
             }
@@ -375,17 +393,17 @@ namespace ASCOM.DynamicClients
             // Iterate over all ASCOM device types
             foreach (DeviceTypes deviceType in Enum.GetValues(typeof(DeviceTypes)))
             {
-                TL?.LogMessage("GetDynamicTypes", $"Processing device type: {deviceType}");
+                LogMessage("GetDynamicTypes", $"Processing device type: {deviceType}");
                 // Iterate over registered devices of the selected device type
                 Profile.GetDrivers(deviceType).ForEach(driver =>
                 {
-                    TL?.LogMessage("GetDynamicTypes", $"Found driver: {driver.ProgID} => {driver.Name}");
+                    LogMessage("GetDynamicTypes", $"Found driver: {driver.ProgID} => {driver.Name}");
 
                     // Test whether the driver is a of the new driver file less type.
                     if (driver.ProgID.StartsWith(DRIVER_PROGID_BASE, StringComparison.OrdinalIgnoreCase)) //This is a new type driver
                     {
                         // Log this registration
-                        TL?.LogMessage("GetDynamicTypes", $"Registering driver: {driver.ProgID} => {driver.Name}");
+                        LogMessage("GetDynamicTypes", $"Registering driver: {driver.ProgID} => {driver.Name}");
 
                         // Get the COM GUID for this driver
                         Guid registrationGuid;
@@ -397,10 +415,10 @@ namespace ASCOM.DynamicClients
                         catch (Exception ex)
                         {
                             // Can't read or write to the Profile so this is a catastrophic failure that requires an end to the process
-                            TL?.LogMessage("GetDynamicTypes", $"Exception reading COM GUID: {ex.Message}, creating a new registration GUID.\r\n{ex}");
+                            LogMessage("GetDynamicTypes", $"Exception reading COM GUID: {ex.Message}, creating a new registration GUID.\r\n{ex}");
                             throw;
                         }
-                        TL?.LogMessage("GetDynamicTypes", $"  COM Class GUID: {registrationGuid}");
+                        LogMessage("GetDynamicTypes", $"  COM Class GUID: {registrationGuid}");
 
                         // Set appropriate class and interface types depending on the device type
                         Type driverType, interfaceType;
@@ -496,6 +514,22 @@ namespace ASCOM.DynamicClients
         #region COM Registration and Un-registration
 
         /// <summary>
+        /// Return all registry views in which the local server must be registered.
+        /// </summary>
+        private static IEnumerable<RegistryView> GetRegistryViews()
+        {
+            if (Environment.Is64BitOperatingSystem)
+            {
+                yield return RegistryView.Registry64;
+                yield return RegistryView.Registry32;
+            }
+            else
+            {
+                yield return RegistryView.Registry32;
+            }
+        }
+
+        /// <summary>
         /// Register drivers contained in this local server. (Must run as Administrator.)
         /// </summary>
         /// <remarks>
@@ -524,27 +558,32 @@ namespace ASCOM.DynamicClients
             // Set the local server's DCOM/AppID information
             try
             {
-                TL?.LogMessage("RegisterObjects", $"Setting local server's APPID");
+                LogMessage("RegisterObjects", $"Setting local server's APPID");
 
-                // Set HKCR\APPID\appid
-                using (RegistryKey appIdKey = Registry.ClassesRoot.CreateSubKey($"APPID\\{localServerAppId}"))
+                // Set HKCR\APPID\appid and HKCR\APPID\exename.ext in every registry view.
+                foreach (RegistryView registryView in GetRegistryViews())
                 {
-                    appIdKey.SetValue(null, assemblyDescription);
-                    appIdKey.SetValue("AppID", localServerAppId);
-                    appIdKey.SetValue("AuthenticationLevel", 1, RegistryValueKind.DWord);
-                    appIdKey.SetValue("RunAs", "Interactive User", RegistryValueKind.String); // Added to ensure that only one copy of the local server runs if the user uses both elevated and non-elevated clients concurrently
-                }
+                    using (RegistryKey classesRoot = RegistryKey.OpenBaseKey(RegistryHive.ClassesRoot, registryView))
+                    {
+                        using (RegistryKey appIdKey = classesRoot.CreateSubKey($"APPID\\{localServerAppId}"))
+                        {
+                            appIdKey.SetValue(null, assemblyDescription);
+                            appIdKey.SetValue("AppID", localServerAppId);
+                            appIdKey.SetValue("AuthenticationLevel", 1, RegistryValueKind.DWord);
+                            appIdKey.SetValue("RunAs", "Interactive User", RegistryValueKind.String); // Added to ensure that only one copy of the local server runs if the user uses both elevated and non-elevated clients concurrently
+                        }
 
-                // Set HKCR\APPID\exename.ext
-                using (RegistryKey exeNameKey = Registry.ClassesRoot.CreateSubKey($"APPID\\{Application.ExecutablePath.Substring(Application.ExecutablePath.LastIndexOf('\\') + 1)}"))
-                {
-                    exeNameKey.SetValue("AppID", localServerAppId);
+                        using (RegistryKey exeNameKey = classesRoot.CreateSubKey($"APPID\\{Application.ExecutablePath.Substring(Application.ExecutablePath.LastIndexOf('\\') + 1)}"))
+                        {
+                            exeNameKey.SetValue("AppID", localServerAppId);
+                        }
+                    }
                 }
-                TL?.LogMessage("RegisterObjects", $"APPID set successfully");
+                LogMessage("RegisterObjects", $"APPID set successfully");
             }
             catch (Exception ex)
             {
-                TL?.LogMessage("RegisterObjects", $"Setting AppID exception: {ex}");
+                LogMessage("RegisterObjects", $"Setting AppID exception: {ex}");
                 MessageBox.Show("Error while registering the server:\n" + ex.ToString(), "ASCOM.DynamicDriver.LocalServer", MessageBoxButtons.OK, MessageBoxIcon.Stop);
                 return;
             }
@@ -552,7 +591,7 @@ namespace ASCOM.DynamicClients
             // Register each discovered driver
             foreach (Type driverType in driverTypes)
             {
-                TL?.LogMessage("RegisterObjects", $"Creating COM registration for {driverType.Name}");
+                LogMessage("RegisterObjects", $"Creating COM registration for {driverType.Name}");
                 bool bFail = false;
                 try
                 {
@@ -560,76 +599,56 @@ namespace ASCOM.DynamicClients
                     string clsId = Marshal.GenerateGuidForType(driverType).ToString("B");
                     string progId = Marshal.GenerateProgIdForType(driverType);
                     string deviceType = driverType.Name; // Generate device type from the Class name
-                    TL?.LogMessage("RegisterObjects", $"Assembly title: {assemblyTitle}, ASsembly description: {assemblyDescription}, CLSID: {clsId}, ProgID: {progId}, Device type: {deviceType}");
+                    LogMessage("RegisterObjects", $"Assembly title: {assemblyTitle}, ASembly description: {assemblyDescription}, CLSID: {clsId}, ProgID: {progId}, Device type: {deviceType}");
 
 
-                    // Register in the 32bit registry when running as 32bit application or in the 64bit registry when running as a 64bit application
-                    using (RegistryKey clsIdKey = Registry.ClassesRoot.CreateSubKey($"CLSID\\{clsId}"))
+                    // Register each CLSID and ProgID in every registry view so 32-bit and 64-bit clients can activate the same AnyCPU local server.
+                    foreach (RegistryView registryView in GetRegistryViews())
                     {
-                        clsIdKey.SetValue(null, progId);
-                        clsIdKey.SetValue("AppId", localServerAppId);
-                        using (RegistryKey implementedCategoriesKey = clsIdKey.CreateSubKey("Implemented Categories"))
+                        using (RegistryKey classesRoot = RegistryKey.OpenBaseKey(RegistryHive.ClassesRoot, registryView))
                         {
-                            implementedCategoriesKey.CreateSubKey("{62C8FE65-4EBB-45e7-B440-6E39B2CDBF29}");
-                        }
-
-                        using (RegistryKey progIdKey = clsIdKey.CreateSubKey("ProgId"))
-                        {
-                            progIdKey.SetValue(null, progId);
-                        }
-                        clsIdKey.CreateSubKey("Programmable");
-
-                        using (RegistryKey localServer32Key = clsIdKey.CreateSubKey("LocalServer32"))
-                        {
-                            localServer32Key.SetValue(null, Application.ExecutablePath);
-                        }
-                    }
-
-                    // Additionally, register in the 32bit registry if running as a 64bit application on a 64bit OS.
-                    if (Environment.Is64BitProcess)
-                    {
-                        using (RegistryKey clsIdKey = RegistryKey.OpenBaseKey(RegistryHive.ClassesRoot, RegistryView.Registry32).CreateSubKey($"CLSID\\{clsId}"))
-                        {
-                            clsIdKey.SetValue(null, progId);
-                            clsIdKey.SetValue("AppId", localServerAppId);
-                            using (RegistryKey implementedCategoriesKey = clsIdKey.CreateSubKey("Implemented Categories"))
+                            using (RegistryKey clsIdKey = classesRoot.CreateSubKey($"CLSID\\{clsId}"))
                             {
-                                implementedCategoriesKey.CreateSubKey("{62C8FE65-4EBB-45e7-B440-6E39B2CDBF29}");
+                                clsIdKey.SetValue(null, progId);
+                                clsIdKey.SetValue("AppId", localServerAppId);
+                                using (RegistryKey implementedCategoriesKey = clsIdKey.CreateSubKey("Implemented Categories"))
+                                {
+                                    implementedCategoriesKey.CreateSubKey("{62C8FE65-4EBB-45e7-B440-6E39B2CDBF29}");
+                                }
+
+                                using (RegistryKey driverProgIdKey = clsIdKey.CreateSubKey("ProgId"))
+                                {
+                                    driverProgIdKey.SetValue(null, progId);
+                                }
+                                clsIdKey.CreateSubKey("Programmable");
+
+                                using (RegistryKey localServer32Key = clsIdKey.CreateSubKey("LocalServer32"))
+                                {
+                                    localServer32Key.SetValue(null, Application.ExecutablePath);
+                                }
                             }
 
-                            using (RegistryKey progIdKey = clsIdKey.CreateSubKey("ProgId"))
+                            using (RegistryKey progIdKey = classesRoot.CreateSubKey(progId))
                             {
-                                progIdKey.SetValue(null, progId);
+                                progIdKey.SetValue(null, assemblyTitle);
+                                using (RegistryKey progIdClsidKey = progIdKey.CreateSubKey("CLSID"))
+                                {
+                                    progIdClsidKey.SetValue(null, clsId);
+                                }
                             }
-                            clsIdKey.CreateSubKey("Programmable");
-
-                            using (RegistryKey localServer32Key = clsIdKey.CreateSubKey("LocalServer32"))
-                            {
-                                localServer32Key.SetValue(null, Application.ExecutablePath);
-                            }
-                        }
-                    }
-
-                    // HKCR\progid
-                    using (RegistryKey progIdKey = Registry.ClassesRoot.CreateSubKey(progId))
-                    {
-                        progIdKey.SetValue(null, assemblyTitle);
-                        using (RegistryKey clsIdKey = progIdKey.CreateSubKey("CLSID"))
-                        {
-                            clsIdKey.SetValue(null, clsId);
                         }
                     }
 
                     // Pull the display name from the ServedClassName attribute.
                     assemblyTitleAttribute = Attribute.GetCustomAttribute(driverType, typeof(ServedClassNameAttribute));
                     string chooserName = ((ServedClassNameAttribute)assemblyTitleAttribute).DisplayName ?? "MultiServer";
-                    TL?.LogMessage("RegisterObjects", $"Registering {chooserName} ({driverType.Name}) in Profile");
+                    LogMessage("RegisterObjects", $"Registering {chooserName} ({driverType.Name}) in Profile");
 
                     Profile.Register(deviceType.ToDeviceType(), progId, chooserName);
                 }
                 catch (Exception ex)
                 {
-                    TL?.LogMessage("RegisterObjects", $"Driver registration exception: {ex}");
+                    LogMessage("RegisterObjects", $"Driver registration exception: {ex}");
                     MessageBox.Show("Error while registering the server:\n" + ex.ToString(), "ASCOM.DynamicDriver.LocalServer", MessageBoxButtons.OK, MessageBoxIcon.Stop);
                     bFail = true;
                 }
@@ -653,39 +672,31 @@ namespace ASCOM.DynamicClients
 
             // If we reach here, we're running elevated
 
-            // Delete the Local Server's DCOM/AppID information
-            Registry.ClassesRoot.DeleteSubKey($"APPID\\{localServerAppId}", false);
-            Registry.ClassesRoot.DeleteSubKey($"APPID\\{Application.ExecutablePath.Substring(Application.ExecutablePath.LastIndexOf('\\') + 1)}", false);
+            // Delete the Local Server's DCOM/AppID information from every registry view.
+            foreach (RegistryView registryView in GetRegistryViews())
+            {
+                using (RegistryKey classesRoot = RegistryKey.OpenBaseKey(RegistryHive.ClassesRoot, registryView))
+                {
+                    classesRoot.DeleteSubKeyTree($"APPID\\{localServerAppId}", false);
+                    classesRoot.DeleteSubKeyTree($"APPID\\{Application.ExecutablePath.Substring(Application.ExecutablePath.LastIndexOf('\\') + 1)}", false);
+                }
+            }
 
             // Delete each driver's COM registration
             foreach (Type driverType in driverTypes)
             {
-                TL?.LogMessage("UnregisterObjects", $"Removing COM registration for {driverType.Name}");
+                LogMessage("UnregisterObjects", $"Removing COM registration for {driverType.Name}");
 
                 string clsId = Marshal.GenerateGuidForType(driverType).ToString("B");
                 string progId = Marshal.GenerateProgIdForType(driverType);
 
-                // Remove ProgID entries
-                Registry.ClassesRoot.DeleteSubKey($"{progId}\\CLSID", false);
-                Registry.ClassesRoot.DeleteSubKey(progId, false);
-
-                // Remove CLSID entries in the 32bit registry when running as 32bit application or in the 64bit registry when running as a 64bit application
-                Registry.ClassesRoot.DeleteSubKey($"CLSID\\{clsId}\\Implemented Categories\\{{62C8FE65-4EBB-45e7-B440-6E39B2CDBF29}}", false);
-                Registry.ClassesRoot.DeleteSubKey($"CLSID\\{clsId}\\Implemented Categories", false);
-                Registry.ClassesRoot.DeleteSubKey($"CLSID\\{clsId}\\ProgId", false);
-                Registry.ClassesRoot.DeleteSubKey($"CLSID\\{clsId}\\LocalServer32", false);
-                Registry.ClassesRoot.DeleteSubKey($"CLSID\\{clsId}\\Programmable", false);
-                Registry.ClassesRoot.DeleteSubKey($"CLSID\\{clsId}", false);
-
-                // Additionally, remove the 32bit registry entries if running as a 64bit application on a 64bit OS.
-                if (Environment.Is64BitProcess)
+                foreach (RegistryView registryView in GetRegistryViews())
                 {
-                    RegistryKey.OpenBaseKey(RegistryHive.ClassesRoot, RegistryView.Registry32).DeleteSubKey($"CLSID\\{clsId}\\Implemented Categories\\{{62C8FE65-4EBB-45e7-B440-6E39B2CDBF29}}", false);
-                    RegistryKey.OpenBaseKey(RegistryHive.ClassesRoot, RegistryView.Registry32).DeleteSubKey($"CLSID\\{clsId}\\Implemented Categories", false);
-                    RegistryKey.OpenBaseKey(RegistryHive.ClassesRoot, RegistryView.Registry32).DeleteSubKey($"CLSID\\{clsId}\\ProgId", false);
-                    RegistryKey.OpenBaseKey(RegistryHive.ClassesRoot, RegistryView.Registry32).DeleteSubKey($"CLSID\\{clsId}\\LocalServer32", false);
-                    RegistryKey.OpenBaseKey(RegistryHive.ClassesRoot, RegistryView.Registry32).DeleteSubKey($"CLSID\\{clsId}\\Programmable", false);
-                    RegistryKey.OpenBaseKey(RegistryHive.ClassesRoot, RegistryView.Registry32).DeleteSubKey($"CLSID\\{clsId}", false);
+                    using (RegistryKey classesRoot = RegistryKey.OpenBaseKey(RegistryHive.ClassesRoot, registryView))
+                    {
+                        classesRoot.DeleteSubKeyTree(progId, false);
+                        classesRoot.DeleteSubKeyTree($"CLSID\\{clsId}", false);
+                    }
                 }
             }
         }
@@ -701,7 +712,7 @@ namespace ASCOM.DynamicClients
                 WindowsPrincipal userPrincipal = new WindowsPrincipal(userIdentity);
                 bool isAdministrator = userPrincipal.IsInRole(WindowsBuiltInRole.Administrator);
 
-                TL?.LogMessage("IsAdministrator", isAdministrator.ToString());
+                LogMessage("IsAdministrator", isAdministrator.ToString());
                 return isAdministrator;
             }
         }
@@ -724,17 +735,17 @@ namespace ASCOM.DynamicClients
                 };
                 try
                 {
-                    TL?.LogMessage("IsAdministrator", $"Starting elevated process");
+                    LogMessage("IsAdministrator", $"Starting elevated process");
                     Process.Start(processStartInfo);
                 }
                 catch (System.ComponentModel.Win32Exception)
                 {
-                    TL?.LogMessage("IsAdministrator", $"The ASCOM.DynamicDriver.LocalServer was not " + (argument == "/register" ? "registered" : "unregistered because you did not allow it."));
+                    LogMessage("IsAdministrator", $"The ASCOM.DynamicDriver.LocalServer was not " + (argument == "/register" ? "registered" : "unregistered because you did not allow it."));
                     MessageBox.Show("The ASCOM.DynamicDriver.LocalServer was not " + (argument == "/register" ? "registered" : "unregistered because you did not allow it.", "ASCOM.DynamicDriver.LocalServer", MessageBoxButtons.OK, MessageBoxIcon.Warning));
                 }
                 catch (Exception ex)
                 {
-                    TL?.LogMessage("IsAdministrator", $"Exception: {ex}");
+                    LogMessage("IsAdministrator", $"Exception: {ex}");
                     MessageBox.Show(ex.ToString(), "ASCOM.DynamicDriver.LocalServer", MessageBoxButtons.OK, MessageBoxIcon.Stop);
                 }
             }
@@ -753,27 +764,27 @@ namespace ASCOM.DynamicClients
         /// <returns>True if there are no errors, otherwise false.</returns>
         private static bool RegisterClassFactories()
         {
-            TL?.LogMessage("RegisterClassFactories", $"Registering class factories");
+            LogMessage("RegisterClassFactories", $"Registering class factories");
             classFactories = new List<ClassFactory>();
             foreach (Type driverType in driverTypes)
             {
-                TL?.LogMessage("RegisterClassFactories", $"  Creating class factory for: {driverType.Name}");
+                LogMessage("RegisterClassFactories", $"  Creating class factory for: {driverType.Name}");
                 ClassFactory factory = new ClassFactory(driverType); // Use default context & flags
                 classFactories.Add(factory);
 
-                TL?.LogMessage("RegisterClassFactories", $"  Registering class factory for: {driverType.Name}");
+                LogMessage("RegisterClassFactories", $"  Registering class factory for: {driverType.Name}");
                 if (!factory.RegisterClassObject())
                 {
-                    TL?.LogMessage("RegisterClassFactories", $"  Failed to register class factory for " + driverType.Name);
+                    LogMessage("RegisterClassFactories", $"  Failed to register class factory for " + driverType.Name);
                     MessageBox.Show("Failed to register class factory for " + driverType.Name, "ASCOM.DynamicDriver.LocalServer", MessageBoxButtons.OK, MessageBoxIcon.Stop);
                     return false;
                 }
-                TL?.LogMessage("RegisterClassFactories", $"  Registered class factory OK for: {driverType.Name}");
+                LogMessage("RegisterClassFactories", $"  Registered class factory OK for: {driverType.Name}");
             }
 
-            TL?.LogMessage("RegisterClassFactories", $"Making class factories live");
+            LogMessage("RegisterClassFactories", $"Making class factories live");
             ClassFactory.ResumeClassObjects(); // Served objects now go live
-            TL?.LogMessage("RegisterClassFactories", $"Class factories live OK");
+            LogMessage("RegisterClassFactories", $"Class factories live OK");
             return true;
         }
 
@@ -782,9 +793,9 @@ namespace ASCOM.DynamicClients
         /// </summary>
         private static void RevokeClassFactories()
         {
-            TL?.LogMessage("RevokeClassFactories", $"Suspending class factories");
+            LogMessage("RevokeClassFactories", $"Suspending class factories");
             ClassFactory.SuspendClassObjects(); // Prevent race conditions
-            TL?.LogMessage("RevokeClassFactories", $"Class factories suspended OK");
+            LogMessage("RevokeClassFactories", $"Class factories suspended OK");
 
             foreach (ClassFactory factory in classFactories)
             {
@@ -810,7 +821,7 @@ namespace ASCOM.DynamicClients
                 switch (args[0].ToLower())
                 {
                     case "-embedding":
-                        TL?.LogMessage("ProcessArguments", $"Started by COM: {args[0]}");
+                        LogMessage("ProcessArguments", $"Started by COM: {args[0]}");
                         startedByCOM = true; // Indicate COM started us and continue
                         returnStatus = true; // Continue on return
                         break;
@@ -819,7 +830,7 @@ namespace ASCOM.DynamicClients
                     case @"/register":
                     case "-regserver": // Emulate VB6
                     case @"/regserver":
-                        TL?.LogMessage("ProcessArguments", $"Registering drivers: {args[0]}");
+                        LogMessage("ProcessArguments", $"Registering drivers: {args[0]}");
                         RegisterObjects(); // Register each served object
                         returnStatus = false; // Terminate on return
                         break;
@@ -828,13 +839,13 @@ namespace ASCOM.DynamicClients
                     case @"/unregister":
                     case "-unregserver": // Emulate VB6
                     case @"/unregserver":
-                        TL?.LogMessage("ProcessArguments", $"Unregistering drivers: {args[0]}");
+                        LogMessage("ProcessArguments", $"Unregistering drivers: {args[0]}");
                         UnregisterObjects(); //Unregister each served object
                         returnStatus = false; // Terminate on return
                         break;
 
                     default:
-                        TL?.LogMessage("ProcessArguments", $"Unknown argument: {args[0]}");
+                        LogMessage("ProcessArguments", $"Unknown argument: {args[0]}");
                         MessageBox.Show("Unknown argument: " + args[0] + "\nValid are : -register, -unregister and -embedding", "ASCOM.DynamicDriver.LocalServer", MessageBoxButtons.OK, MessageBoxIcon.Exclamation);
                         break;
                 }
@@ -842,7 +853,7 @@ namespace ASCOM.DynamicClients
             else
             {
                 startedByCOM = false;
-                TL?.LogMessage("ProcessArguments", $"No arguments supplied");
+                LogMessage("ProcessArguments", $"No arguments supplied");
             }
 
             return returnStatus;
@@ -859,14 +870,14 @@ namespace ASCOM.DynamicClients
         private static void StartGarbageCollection(int interval)
         {
             // Create the garbage collection object
-            TL?.LogMessage("StartGarbageCollection", $"Creating garbage collector with interval: {interval} seconds");
+            LogMessage("StartGarbageCollection", $"Creating garbage collector with interval: {interval} seconds");
             GarbageCollection garbageCollector = new GarbageCollection(interval);
 
             // Create a cancellation token and start the garbage collection task 
-            TL?.LogMessage("StartGarbageCollection", $"Starting garbage collector thread");
+            LogMessage("StartGarbageCollection", $"Starting garbage collector thread");
             GCTokenSource = new CancellationTokenSource();
             GCTask = Task.Factory.StartNew(() => garbageCollector.GCWatch(GCTokenSource.Token), GCTokenSource.Token, TaskCreationOptions.LongRunning, TaskScheduler.Default);
-            TL?.LogMessage("StartGarbageCollection", $"Garbage collector thread started OK");
+            LogMessage("StartGarbageCollection", $"Garbage collector thread started OK");
         }
 
 
@@ -876,15 +887,50 @@ namespace ASCOM.DynamicClients
         private static void StopGarbageCollection()
         {
             // Signal the garbage collector thread to stop
-            TL?.LogMessage("StopGarbageCollection", $"Stopping garbage collector thread");
+            LogMessage("StopGarbageCollection", $"Stopping garbage collector thread");
             GCTokenSource.Cancel();
             GCTask.Wait();
-            TL?.LogMessage("StopGarbageCollection", $"Garbage collector thread stopped OK");
+            LogMessage("StopGarbageCollection", $"Garbage collector thread stopped OK");
 
             // Clean up
             GCTask = null;
             GCTokenSource.Dispose();
             GCTokenSource = null;
+        }
+
+        /// <summary>
+        /// The number of images that must be processed before a garbage collection is forced. This constant is used to determine when to trigger a garbage collection based on the number of images processed since the last large object heap compaction.
+        /// </summary>
+        public const int NUMBER_OF_IMAGES_BEFORE_GARBAGE_COMPACTION = 1;
+
+        /// <summary>
+        /// The number of images that have been processed since the last large object heap compaction.
+        /// </summary>  
+        private static int imageCount = 0;
+
+        /// <summary>
+        /// Get the current camera image count in a thread-safe manner. This method is called to retrieve the number of images processed since the last large object heap compaction.
+        /// </summary>
+        /// <returns>The number of images processed since the last large object heap compaction.</returns>
+        public static int GetImageCount()
+        {
+            return Interlocked.CompareExchange(ref imageCount, 0, 0);
+        }
+
+        /// <summary>
+        /// Increment the camera image count in a thread-safe manner. This method is called whenever an image is processed to keep track of the number of images processed since the last large object heap compaction.
+        /// </summary>
+        public static void IncrementImageCount()
+        {
+            Interlocked.Increment(ref imageCount);
+        }
+
+        /// <summary>
+        /// Reset the camera image count to zero in a thread-safe manner and returns the original value. This method is called after a large object heap compaction has been performed to reset the count of images processed since the last compaction.
+        /// </summary>
+        public static int ResetImageCount()
+        {
+            return Interlocked.Exchange(ref imageCount, 0);
         }
 
         #endregion
@@ -975,9 +1021,9 @@ namespace ASCOM.DynamicClients
                 client.ClientConfiguration.UniqueId = state.UniqueId;
 
             // Refresh the HTTP client with the updated values set above.
-            TL?.LogMessage("GetClient", $"Refreshing client...");
+            LogMessage("GetClient", $"Refreshing client...");
             client.RefreshClient();
-            TL?.LogMessage("GetClient", $"Client refreshed.");
+            LogMessage("GetClient", $"Client refreshed.");
 
             // Return the configured Alpaca client as the required type
             return (T)(object)client;
@@ -996,7 +1042,7 @@ namespace ASCOM.DynamicClients
 
             try
             {
-                TL?.LogMessage("SetupDialog", "Creating setup form");
+                LogMessage("SetupDialog", "Creating setup form");
                 using (SetupDialogForm setupForm = new SetupDialogForm(TL))
                 {
                     // Pass the setup dialogue data into the form
@@ -1023,12 +1069,12 @@ namespace ASCOM.DynamicClients
                     setupForm.TrustUserGeneratedSslCertificates = state.TrustUserGeneratedSslCertificates;
                     setupForm.Request100Continue = state.Request100Continue;
 
-                    TL?.LogMessage("SetupDialog", "Showing Dialogue");
+                    LogMessage("SetupDialog", "Showing Dialogue");
                     var result = setupForm.ShowDialog();
-                    TL?.LogMessage("SetupDialog", "Dialogue closed");
+                    LogMessage("SetupDialog", "Dialogue closed");
                     if (result == DialogResult.OK)
                     {
-                        TL?.LogMessage("SetupDialog", "Dialogue closed with OK status");
+                        LogMessage("SetupDialog", "Dialogue closed with OK status");
 
                         // Retrieve revised setup data from the form
                         state.TraceState = setupForm.TraceState;
@@ -1053,16 +1099,16 @@ namespace ASCOM.DynamicClients
                         state.Request100Continue = setupForm.Request100Continue;
 
                         // Write the changed values to the Profile
-                        TL?.LogMessage("SetupDialog", "Writing new values to profile");
+                        LogMessage("SetupDialog", "Writing new values to profile");
                         state.PersistState();
 
                         // Create a new client with the configured parameters
-                        TL?.LogMessage("SetupDialog", "Creating a new client with the configured parameters");
+                        LogMessage("SetupDialog", "Creating a new client with the configured parameters");
 
                         client = GetClient<T>(state, TL);
                     }
                     else
-                        TL?.LogMessage("SetupDialog", "Dialogue closed with Cancel status");
+                        LogMessage("SetupDialog", "Dialogue closed with Cancel status");
 
                     // Return the new client with the new setup parameters
                     return (T)(object)client;
@@ -1070,9 +1116,14 @@ namespace ASCOM.DynamicClients
             }
             catch (Exception ex)
             {
-                TL?.LogMessage("SetupDialog", $"Threw an exception: \r\n{ex}");
+                LogMessage("SetupDialog", $"Threw an exception: \r\n{ex}");
                 throw;
             }
+        }
+
+        internal static void LogMessage(string method, string message)
+        {
+            TL?.LogMessage(method, message);
         }
 
         #endregion
