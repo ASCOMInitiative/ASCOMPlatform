@@ -1716,9 +1716,15 @@ Install Files ..\ASCOM.Astrometry\EarthRotationUpdate\bin\Release\EarthRotationU
 Install Files ..\ASCOM.Astrometry\EarthRotationUpdate\bin\Release\EarthRotationUpdate.pdb to $TARGETDIR$\Tools
 Install Files ..\Diagnostics\ASCOM Diagnostics\bin\Release\Microsoft.Win32.TaskScheduler.dll to $TARGETDIR$\Tools
  
-Comment: Alpaca support for the Chooser
+Comment: Alpaca Dynamic CLient support for the Chooser
 Install Files ..\ASCOM.Utilities\AlpacaDynamicClients\ASCOM.AlpacaDynamicClientManager\bin\Release\net472\*.* to $TARGETDIR$\Tools\AlpacaDynamicClientManager, ignore files matching wildcard pattern(s) *.xml
-Install Files ..\ASCOM.Utilities\AlpacaDynamicClients\Dynamic Client Local Server\bin\Release\net472\*.* to $COMMONFILES$\ASCOM\AlpacaDynamicClients, include subfolders
+if Variable WIN64MODE Equals TRUE
+  Comment: Install x64 Dynamic Client build
+  Install Files ..\ASCOM.Utilities\AlpacaDynamicClients\Dynamic Client Local Server\bin\Release\x64\net472\*.* to $COMMONFILES$\ASCOM\AlpacaDynamicClients, include subfolders
+else
+  Comment: Install x86 Dynamic Client build
+  Install Files ..\ASCOM.Utilities\AlpacaDynamicClients\Dynamic Client Local Server\bin\Release\x86\net472\*.* to $COMMONFILES$\ASCOM\AlpacaDynamicClients, include subfolders
+end
  
 Comment: Device Hub
 Install Files ..\Drivers and Simulators\ASCOM Device Hub\DeviceHub\bin\Release\ASCOM.DeviceHub.exe to $COMMONFILES$\ASCOM\DeviceHub

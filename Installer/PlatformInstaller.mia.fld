@@ -12,3 +12,15 @@ Uninstall previous Platform
 Post install activities - 32bit only
 Validate installation
 Log user configuration options
+Set up log file and variables
+Check Application Pre-Requisites
+Maintenance Dialogue
+Close OmniSims if running
+Start installation
+Set Registry Keys
+Create shortcuts
+Post install activities - 32bit and 64bit
+Post install activities - 64bit only
+Install complete dialogue
+Platform 5 and 5.5 files
+Developer files

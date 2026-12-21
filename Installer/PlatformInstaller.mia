@@ -1718,7 +1718,13 @@ Install Files
 Comment
 Comment
 Install Files
+If
+Comment
 Install Files
+Else
+Comment
+Install Files
+End
 Comment
 Comment
 Install Files
@@ -4733,7 +4739,13 @@ $
 {B323191E-FB78-431B-A604-8842AE84A8FE}
 {71E35CFD-6271-49C8-86D0-12319A333286}
 {959B2C0A-31CA-4EAB-B079-CF4423D46B0C}
-{C62F37EB-A18F-412E-9D43-9EBC6BE76F9D}
+{53106958-ACDD-4FDF-B8EA-62FCF949B453}
+{6C93E64B-1F1D-49DC-823E-6712655449BA}
+{617DE7E3-CA91-4F3E-A6D3-3BAE7A9BCC57}
+{ABC03438-710E-4B23-8AAE-C5DD4D3F91EE}
+{84BD5CEA-5255-4B19-8CD0-2999B9EA45BE}
+{A2014C6E-7A50-4E20-B2EC-95787D3838A5}
+{5F0B50B2-8697-4CD8-8CB5-F47E5F96BC10}
 {EE58469C-D891-48CD-A5C3-A1F9CEF67326}
 {E459C967-4513-4F1C-8801-A47E02857C9C}
 {EAB79DE7-4596-408C-9426-39A9751686B8}
@@ -6549,7 +6561,7 @@ Test for versions after Windows 10 Threshold 2 i.e. Redstone 1 and later.
 {03F109A3-05B8-489B-8A13-5F7F87AF837B}
 Running on Windows 10 or later so enable .NET 3.5 installation.
 {71E35CFD-6271-49C8-86D0-12319A333286}
-Alpaca support for the Chooser
+Alpaca Dynamic CLient support for the Chooser
 {37A17015-57DD-4AE7-B6AF-29AD520A1D3B}
 Get the log path from the registry if this has already been set
 {90449DA1-7165-430F-A3C9-08527BA4FD47}
@@ -7490,6 +7502,10 @@ Kill the start menu cache to ensure icons refresh - it will self restart.
 Register 64bit JustAHub
 {07233482-EA99-4ED6-9E53-114A2F0C967B}
 Accept RC=128 as OK, it means it couldn't find the specified task, which is harmless in this case.
+{6C93E64B-1F1D-49DC-823E-6712655449BA}
+Install x64 Dynamic Client build
+{84BD5CEA-5255-4B19-8CD0-2999B9EA45BE}
+Install x86 Dynamic Client build
 {3FDCB84F-CB74-4A3D-8649-C2FB2EFB7985}
 PRELIST
 
@@ -9742,6 +9758,11 @@ FALSE
 RC
 0
 128
+FALSE
+{53106958-ACDD-4FDF-B8EA-62FCF949B453}
+WIN64MODE
+0
+TRUE
 FALSE
 {B3EB30C5-5686-4186-96B5-86C9FC5D6576}
 $TITLE$ Setup Error
@@ -12591,19 +12612,6 @@ FALSE
 FALSE
 FALSE
 FALSE
-{C62F37EB-A18F-412E-9D43-9EBC6BE76F9D}
-..\ASCOM.Utilities\AlpacaDynamicClients\Dynamic Client Local Server\bin\Release\net472\*.*
-TRUE|
-$COMMONFILES$\ASCOM\AlpacaDynamicClients
-FALSE
-FALSE
-FALSE
-FALSE
-FALSE
-FALSE
-FALSE
-FALSE
-FALSE
 {08431FE6-97EB-4ED0-BFC1-1D030CF9A4B9}
 ..\PlatformUpdateChecker\bin\Release\ascom.jpg
 FALSE|
@@ -14207,6 +14215,32 @@ FALSE
 ..\PlatformUpdateChecker\bin\Release\PlatformUpdateChecker.exe.config
 FALSE|
 $TARGETDIR$\Tools\PlatformUpdateChecker
+FALSE
+FALSE
+FALSE
+FALSE
+FALSE
+FALSE
+FALSE
+FALSE
+FALSE
+{617DE7E3-CA91-4F3E-A6D3-3BAE7A9BCC57}
+..\ASCOM.Utilities\AlpacaDynamicClients\Dynamic Client Local Server\bin\Release\x64\net472\*.*
+TRUE|
+$COMMONFILES$\ASCOM\AlpacaDynamicClients
+FALSE
+FALSE
+FALSE
+FALSE
+FALSE
+FALSE
+FALSE
+FALSE
+FALSE
+{A2014C6E-7A50-4E20-B2EC-95787D3838A5}
+..\ASCOM.Utilities\AlpacaDynamicClients\Dynamic Client Local Server\bin\Release\x86\net472\*.*
+TRUE|
+$COMMONFILES$\ASCOM\AlpacaDynamicClients
 FALSE
 FALSE
 FALSE
@@ -21265,6 +21299,12 @@ C
 
 
 
+
+
+
+
+
+
 C
 
 
@@ -22496,6 +22536,12 @@ C
 
 
 $
+
+
+
+
+
+
 
 
 
