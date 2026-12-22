@@ -13,6 +13,11 @@
 		<SignCode>True</SignCode>
 	</PropertyGroup>
 
+	<!-- Get the major verison number of the build tools to set conditional properties below. -->
+	<PropertyGroup>
+		<BuildToolsMajorVersion>$([System.Version]::Parse($(VisualStudioVersion)).ToString(1))</BuildToolsMajorVersion>
+	</PropertyGroup>
+
 	<!--  Set values according to type of build -->
 	<Choose>
 		<!--  RELEASE CANDIDATE build -->
@@ -23,12 +28,13 @@
 				<PlatformConfiguration>release</PlatformConfiguration>
 
 				<!--  OmniSim release candidate configuration main Net8COMProxy1 -->
-				<OmniSimCheckoutBranch>warningfix</OmniSimCheckoutBranch>
+				<OmniSimCheckoutBranch>develop1.0</OmniSimCheckoutBranch>
 				<OmniSimConfiguration>release</OmniSimConfiguration>
 
 				<!--  Library release configuration -->
 				<LibraryCheckoutBranch>main</LibraryCheckoutBranch>
 				<LibraryBuildConfiguration>debug</LibraryBuildConfiguration>
+				<LibraryBuildPlatform>Any CPU</LibraryBuildPlatform>
 
 				<!--  ASCOM Remote release configuration -->
 				<AscomRemoteRepositorytBranch>main</AscomRemoteRepositorytBranch>
@@ -52,7 +58,8 @@
 				<!--  Library release configuration -->
 				<LibraryCheckoutBranch>main</LibraryCheckoutBranch>
 				<LibraryBuildConfiguration>debug</LibraryBuildConfiguration>
-
+				<LibraryBuildPlatform>Any CPU</LibraryBuildPlatform>
+				
 				<!--  ASCOM Remote release configuration -->
 				<AscomRemoteRepositorytBranch>main</AscomRemoteRepositorytBranch>
 				<AscomRemoteBuildConfiguration>release</AscomRemoteBuildConfiguration>
@@ -63,24 +70,10 @@
 		</When>
 	</Choose>
 
-	<!--  Set values according to whether or not we are signing executables -->
-	<Choose>
-		<When Condition="'$(SignCode)'=='True'">
-			<PropertyGroup>
-				<!-- Set InstallAware options -->
-				<MIAOptions>/r</MIAOptions>
-			</PropertyGroup>
-		</When>
-		<Otherwise>
-			<PropertyGroup>
-				<!-- Set InstallAware options -->
-				<MIAOptions>/nosign /r</MIAOptions>
-			</PropertyGroup>
-		</Otherwise>
-	</Choose>
-
-	<!-- Set properties Platform properties -->
+	<!-- Set Platform properties -->
 	<PropertyGroup>
+		<!-- Directory where build support files are located e.g. code signing. -->
+		<BuildSupportDirectory>C:\BuildSupport</BuildSupportDirectory>
 
 		<!-- GitHub URL from which to make the Platform clone -->
 		<GitRepositoryPath>https://github.com/ASCOMInitiative/ASCOMPlatform.git</GitRepositoryPath>
@@ -134,14 +127,36 @@
 		<SOFAProjectFile>Sofa.vcxproj</SOFAProjectFile>
 		<NOVASProjectDirectory>NOVAS\NOVAS-31\NOVAS3</NOVASProjectDirectory>
 		<NOVASProjectFile>NOVAS3.vcxproj</NOVASProjectFile>
+		<HTMLHelpFileFolder>$(CheckoutDirectory)\Help\Output\Developer</HTMLHelpFileFolder>
+		<PlatformHelpFolder>$(CheckoutDirectory)\Help</PlatformHelpFolder>
 
 		<!-- NuGet location and command to restore Platform NuGet dependencies -->
-		<NuGetCommand>..\nuget restore</NuGetCommand>
-
-		<!-- Code signing tool command line bases for SHA1 and SHA256 signing -->
-		<SignToolBase256>signtool sign /v /tr http://timestamp.sectigo.com /td sha256 /fd sha256 /n "Peter Simpson"</SignToolBase256>		
-		<VSIXSignCommand>sign code certificate-store -cf &quot;C:\CodeSigningCertificate\peter2023.cer&quot; -cfp A7C84B6BB991B7D63120C240D9D01572F0CB54E434827810283FBBF2423E76F0 -csp &quot;eToken Base Cryptographic Provider&quot; -k &quot;Sectigo_20231013130838&quot; -d &quot;VSIX Signature&quot; -t &quot;http://timestamp.acs.microsoft.com/&quot;</VSIXSignCommand>
+		<NuGetCommand>dotnet restore</NuGetCommand>
+		
+		<!-- Set InstallAware options, including disabling signing -->
+		<MIAOptions>/nosign /r</MIAOptions>
 	</PropertyGroup>
+
+	<!--  Set values according to whether or not we are signing executables -->
+	<Choose>
+		<When Condition="'$(SignCode)'=='True'">
+			<PropertyGroup>
+				<!-- Code signing tool command line base and command lines for SHA256 signing -->
+				<SignToolBase256>$(BuildSupportDirectory)\CodeSign.exe sign</SignToolBase256>		
+				<VSIXSignCommand>&quot;$(BuildSupportDirectory)\sign.exe&quot; code certificate-store --interactive -cfp 2FB65219B8565DA3284229E00328AA099611E635A997912F21CBCA60D8C3CDE1 -csp &quot;Microsoft Smart Card Key Storage Provider&quot; -k C6994C9E2FDDBCCD89A53F8FDAE306715CA2606 -d &quot;ASCOM VSIX Signature&quot; -t &quot;http://timestamp.acs.microsoft.com/&quot;</VSIXSignCommand>
+				<SignPlatformFiles>$(BuildSupportDirectory)\CodeSign.exe signfiles "$(CheckoutDirectory)\filestosign.txt"</SignPlatformFiles>
+				<SignMsiFiles>$(BuildSupportDirectory)\CodeSign.exe forcesign</SignMsiFiles>		
+			</PropertyGroup>
+		</When>
+		<Otherwise>
+			<PropertyGroup>
+				<!-- Code signing tool command line base and command lines to suppress code signing -->
+				<SignToolBase256>ver</SignToolBase256>		
+				<VSIXSignCommand>ver</VSIXSignCommand>
+				<SignPlatformFiles>ver</SignPlatformFiles>
+			</PropertyGroup>
+		</Otherwise>
+	</Choose>
 
 	<!-- Set OmniSim, ASCOM Remote and Library Properties -->
 	<PropertyGroup>
@@ -165,11 +180,12 @@
 		<LibraryHelpDirectory>$(LibraryDirectory)\Help</LibraryHelpDirectory>
 		<LibraryHelpVSSolution>ASCOMLibraryHelp.sln</LibraryHelpVSSolution>
 	</PropertyGroup>
-
+	
 	<!-- Main build target for this build -->
 	<Target Name="Build">
 		<Message Text="Installer project file: $(PlatformInstallerProject)" />
-
+		<Message Text="Build tools version: $(BuildToolsMajorVersion)" />
+		
 		<!-- Item group for the installers that are created by the build process -->
 		<ItemGroup>
 			<OldPlatformInstallers Include="$(MSBuildProjectDirectory)\ASCOM*.exe;$(MSBuildProjectDirectory)\RemoveASCOM*.*;$(MSBuildProjectDirectory)\*.vsix;$(MSBuildProjectDirectory)\*.nupkg;$(MSBuildProjectDirectory)\*.zip" />
@@ -207,28 +223,31 @@
 		<MakeDir Directories="$(CheckoutDirectory)"/>
 
 		<!-- Clone a fresh copy of the ASCOM Platform Git repository  -->
-		<GitClient Command="clone" LocalPath="$(MSBuildProjectDirectory)" Arguments="--branch $(GitCheckoutBranch) $(GitRepositoryPath) $(CheckoutDirectoryRelative)"/>
+		<Exec Command="git clone --branch $(GitCheckoutBranch) $(GitRepositoryPath) &quot;$(CheckoutDirectory)&quot;" ConsoleToMSBuild="true" WorkingDirectory="$(CheckoutDirectory)" />
 
-			<!-- Create the Library directory ready for cloning  -->
+		<!-- Create the Library directory ready for cloning  -->
 		<MakeDir Directories="$(LibraryDirectory)"/>
 
 		<!-- Clone a fresh copy of the Library Git repository  -->
-		<GitClient Command="clone" LocalPath="$(LibraryDirectory)" Arguments='--depth 1 --branch $(LibraryCheckoutBranch) $(LibraryGitRepositoryURL) "$(LibraryDirectory)"'/>
+		<Exec Command="git clone --depth 1 --branch $(LibraryCheckoutBranch) $(LibraryGitRepositoryURL) &quot;$(LibraryDirectory)&quot;" ConsoleToMSBuild="true" WorkingDirectory="$(LibraryDirectory)" />
  
-		<!-- Clean the Library folders  -->
-		<MSBuild Projects="$(LibraryDirectory)\$(LibraryVSSolution)" Targets="Clean" Properties="Configuration=$(LibraryBuildConfiguration)" />
-
-		<!-- Build the Library -->
-		<Exec Command="dotnet build" ConsoleToMSBuild="true" WorkingDirectory="$(LibraryDirectory)" />
-
-		<!-- Restore packages and build the Library Help  -->
-		<MSBuild Projects="$(LibraryHelpDirectory)\$(LibraryHelpVSSolution)" Targets="Restore;Build" Properties="Platform=Any CPU;Configuration=$(LibraryBuildConfiguration)" />
-
+		<!-- Clean the Library folders  
+		<MSBuild Projects="$(LibraryDirectory)\$(LibraryVSSolution)" Targets="Clean" Properties="Configuration=$(LibraryBuildConfiguration);Platform=$(LibraryBuildPlatform)" />
+-->
+		<!-- Build the Library 
+		<Exec Command='dotnet build /p:Configuration=$(LibraryBuildConfiguration) /p:Platform="$(LibraryBuildPlatform)"' ConsoleToMSBuild="true" WorkingDirectory="$(LibraryDirectory)" />
+-->
+		<!-- Restore packages and build the Library Help 	
+		<MSBuild Projects="$(LibraryHelpDirectory)\$(LibraryHelpVSSolution)" 
+				 Targets="Restore;Build" 
+				 Properties='CustomBeforeSHFBTargets=$(LibraryHelpDirectory)\LibraryHelp\.ProjectOverrides\VS2013ChmHelpFormat.proj; Platform=$(LibraryBuildPlatform); Configuration=$(LibraryBuildConfiguration);'
+				 />   
+-->			 		
 		<!-- Create the OmniSim directory ready for cloning  -->
 		<MakeDir Directories="$(OmniSimDirectory)"/>
 
 		<!-- Clone a fresh copy of the OmniSim Git repository  -->
-		<GitClient Command="clone" LocalPath="$(OmniSimDirectory)" Arguments='--depth 1 --branch $(OmniSimCheckoutBranch) $(OmniSimGitRepositoryURL) "$(OmniSimDirectory)"'/>
+		<Exec Command="git clone --depth 1 --branch $(OmniSimCheckoutBranch) $(OmniSimGitRepositoryURL) &quot;$(OmniSimDirectory)&quot;" ConsoleToMSBuild="true" WorkingDirectory="$(OmniSimDirectory)" />
 
 		<!-- Build the OmniSims -->
 		<MSBuild Projects="$(OmniSimVSSolution)" Targets="Clean" Properties="Configuration=$(OmniSimConfiguration);Platform=Any CPU" />
@@ -236,12 +255,12 @@
 		<MSBuild Projects="$(OmniSimVSSolution)" Targets="Build" Properties="Configuration=$(OmniSimConfiguration);Platform=Any CPU;DefineConstants=ASCOM_COM;" />
 
 		<!-- Publish a 32bit OmniSim executable -->
-		<Exec Command="dotnet publish -c Release -r win-x86 --self-contained true -p DefineConstants=ASCOM_COM -o ..\publish\x86" 
+		<Exec Command='dotnet publish -c Release -r win-x86 --self-contained true -p Platform="Any CPU" -p PublishTrimmed=false -p PublishReadyToRun=false -p DefineConstants=ASCOM_COM -p PublishSingleFile=true -o ..\publish\x86'
 			ConsoleToMSBuild="true" 
 			WorkingDirectory="$(OmniSimDirectory)\ASCOM.Alpaca.Simulators" />
 
 		<!-- Publish a 64bit OmniSim executable -->
-		<Exec Command="dotnet publish -c Release -r win-x64 --self-contained true -p DefineConstants=ASCOM_COM -o ..\publish\x64" 
+		<Exec Command='dotnet publish -c Release -r win-x64 -p Platform="Any CPU" --self-contained true -p PublishTrimmed=false -p PublishReadyToRun=false -p DefineConstants=ASCOM_COM -p PublishSingleFile=true -o ..\publish\x64'
 			ConsoleToMSBuild="true" 
 			WorkingDirectory="$(OmniSimDirectory)\ASCOM.Alpaca.Simulators" />
 
@@ -252,7 +271,7 @@
 		<MakeDir Directories="$(AscomRemoteDirectory)"/>
 
 		<!-- Clone a fresh copy of the ASCOM Remote Git repository  -->
-		<GitClient Command="clone" LocalPath="$(AscomRemoteDirectory)" Arguments='--depth 1 --branch $(AscomRemoteRepositorytBranch) $(AscomRemoteGitRepositoryURL) "$(AscomRemoteDirectory)"'/>
+		<Exec Command="git clone --depth 1 --branch $(AscomRemoteRepositorytBranch) $(AscomRemoteGitRepositoryURL) &quot;$(AscomRemoteDirectory)&quot;" ConsoleToMSBuild="true" WorkingDirectory="$(AscomRemoteDirectory)" />
 
 		<!-- Publish 32bit ASCOM Remote -->
 		<MSBuild Projects="$(AscomRemoteVSProject)"
@@ -263,6 +282,9 @@
 			OutputDir=builds\Ascomremote\x86\;
 			RuntimeIdentifier=win-x86;
 			SelfContained=true;
+			PublishTrimmed=false;
+			PublishReadyToRun=false;
+			PublishSingleFile=true;
 			PublishDir=..\publish\AscomRemote\x86\;
 			DebugType=embedded" />
 		<Message Text="Completed building ASCOM Remote x86." />
@@ -280,6 +302,9 @@
 			OutputDir=builds\AscomRemote\x64\;
 			RuntimeIdentifier=win-x64;
 			SelfContained=true;
+			PublishTrimmed=false;
+			PublishReadyToRun=false;
+			PublishSingleFile=true;
 			PublishDir=..\publish\AscomRemote\x64\;
 			DebugType=embedded" />
 		<Message Text="Completed building ASCOM Remote x64." />
@@ -292,6 +317,9 @@
 			OutputDir=builds\x86\;
 			RuntimeIdentifier=win-x86;
 			SelfContained=true;
+			PublishTrimmed=false;
+			PublishReadyToRun=false;
+			PublishSingleFile=true;
 			PublishDir=..\publish\SetNetworkPermissions\x86\;
 			DebugType=embedded" />
 
@@ -309,9 +337,12 @@
 		</Exec>
 		<Message Text="HEAD SHA1: $(CommitSHA1)"/>
 
-		<!-- Restore NuGet packages -->
-		<Exec Command="$(NuGetCommand)" ConsoleToMSBuild="true" WorkingDirectory="$(CheckoutDirectory)" />
+		<!-- Restore .NET Core NuGet packages -->
 
+		<Message Text="Restoring NuGet packages..."/>
+		<Exec Command="$(NuGetCommand)" ConsoleToMSBuild="true" WorkingDirectory="$(CheckoutDirectory)" />
+		<Message Text="Packages restored."/>
+		
 		<!-- Copy the InstallAware shared text strings to the InstallAware program directory. This is the only way that IA will actually use the modified strings! Ugh - but there it is. -->
 		<!-- File now stored permanently on the build machine because this approach requires the command prompt to be run with Admin privilege -->
 		<!-- <ItemGroup> -->
@@ -346,7 +377,7 @@
 	
 		<!-- Set the Platform title for initial release with minor version 0 e.g. 7.0, pre- version -->
 		<PropertyGroup Condition="'$(PlatformMinor)'=='0' And '$(PlatformServicePack)'=='0' And '$(PlatformSemverRC)'!=''">
-			<PlatformName>ASCOM Platform $(PlatformMajor) RC ($PlatformSemverRC)</PlatformName>
+			<PlatformName>ASCOM Platform $(PlatformMajor) RC $(PlatformSemverRC)</PlatformName>
 		</PropertyGroup>
 	
 		<!-- Set the Platform title for Updates with minor version 0 e.g. 7.0 Update 1,  version -->
@@ -366,7 +397,7 @@
 	
 		<!-- Set the Platform title for initial  with minor version >=1 e.g. 7.0, pre- version -->
 		<PropertyGroup Condition="'$(PlatformMinor)'!='0' And '$(PlatformServicePack)'=='0' And '$(PlatformSemverRC)'!=''">
-			<PlatformName>ASCOM Platform $(PlatformMajor).$(PlatformMinor) RC ($PlatformSemverRC)</PlatformName>
+			<PlatformName>ASCOM Platform $(PlatformMajor).$(PlatformMinor) RC $(PlatformSemverRC)</PlatformName>
 		</PropertyGroup>
 	
 		<!-- Set the Platform title for Updates with minor version 0 e.g. 7.>=1 Update 1,  version -->
@@ -468,15 +499,19 @@
 
 		<!-- Build FindGUIDs after cleaning the solution (just in case executables get committed to SVN) -->
 		<!-- This builds the GUIDList.vb file ready to be incorporated into RemoveASCOM when it is built as part of the Platform -->
-		<MSBuild Projects="$(CheckoutDirectory)\$(PlatformVSSolution)" Targets="Clean" Properties="Configuration=MakeDynamicLists;Platform=Mixed Platforms" />
-		<MSBuild Projects="$(CheckoutDirectory)\$(PlatformVSSolution)" Targets="Build" Properties="Configuration=MakeDynamicLists;Platform=Mixed Platforms" />
+		<Message Text="Building MakeDynamicLists..." Importance = "High"/>
+		<MSBuild Projects="$(CheckoutDirectory)\$(PlatformVSSolution)" Targets="Clean;Restore;Build" Properties="Configuration=MakeDynamicLists;Platform=Mixed Platforms" />
+		<Message Text="Finished Building MakeDynamicLists." Importance = "High"/>
 
 		<!-- Run FindGUIDs to create the updated class in the RemoveASCOM project that contains the list of GUIDs used by the project -->
+		<Message Text="Running MakeDynamicLists..." Importance = "High"/>
 		<Exec Command='"$(CheckoutDirectory)\$(FindGUIDsDirectory)\MakeDynamicLists.exe" "$(CheckoutDirectory)" ' ContinueOnError="WarnAndContinue" />
+		<Message Text="MakeDynamicLists has completed." Importance = "High"/>
 
 		<!-- Build the main Platform after cleaning the solution (just in case executables get committed to SVN) -->
-		<MSBuild Projects="$(CheckoutDirectory)\$(PlatformVSSolution)" Targets="Clean" Properties="Configuration=$(PlatformConfiguration);Platform=Mixed Platforms" />
-		<MSBuild Projects="$(CheckoutDirectory)\$(PlatformVSSolution)" Targets="Build" Properties="Configuration=$(PlatformConfiguration);Platform=Mixed Platforms" />
+		<Message Text="Building Platform..." Importance = "High"/>
+		<MSBuild Projects="$(CheckoutDirectory)\$(PlatformVSSolution)" Targets="Clean;Restore;Build" Properties="Configuration=$(PlatformConfiguration);Platform=Mixed Platforms" />
+		<Message Text="Completed Platform build." Importance = "High"/>
 
 		<Message Text="Signing VS2019 VSIX installer: $(CheckoutDirectory)\$(VSIXInstallerFile2019)" Importance = "High"/>
 		
@@ -484,7 +519,6 @@
 		<Exec Command='$(VSIXSignCommand) &quot;$(CheckoutDirectory)\$(VSIXInstallerFile2019)&quot;' 
 		WorkingDirectory="$(CheckoutDirectory)"
 		ConsoleToMSBuild="true" />
-		
 		<Message Text="Finished signing VS2019 VSIX installer: $(CheckoutDirectory)\$(VSIXInstallerFile2019)" Importance = "High"/>
 		
 		<Exec Command='$(VSIXSignCommand) &quot;$(CheckoutDirectory)\$(VSIXInstallerFile2022)&quot;'
@@ -534,15 +568,15 @@
 			ConsoleToMSBuild="true" 
 			WorkingDirectory="$(CheckoutDirectory)" />
 		<Message Text="Signed astrometry DLLs."/>
-	
+
 		<!-- Zip up the signed NOVAS and SOFA DLLs and store the zip file in the build root directory -->		
 		<Zip Files="@(AstrometryFileDLLs)" ZipFileName="$(MSBuildProjectDirectory)\AstrometryDlls.$(Revision).zip" WorkingDirectory="$(CheckoutDirectory)" />
 		
 		<!-- Sign and copy the RemoveASCOM executables, that have just been built, to the installer main directory so that the latest versions are included in the installer -->
 		<Exec Command="$(SignToolBase256) &quot;$(CheckoutDirectory)\$(RemoveASCOMExe)&quot;" 
 			ConsoleToMSBuild="true" 
-			Condition="'$(SignCode)'=='True'"
 			WorkingDirectory="$(CheckoutDirectory)" />
+
 		<ItemGroup>
 			<RemoveASCOMExecutables Include="$(CheckoutDirectory)\$(RemoveASCOMExe);$(CheckoutDirectory)\$(RemoveASCOMPdb)" />
 		</ItemGroup>
@@ -555,7 +589,6 @@
 		<Zip Files="@(ZipFiles)" ZipFileName="$(MSBuildProjectDirectory)\RemoveASCOM.$(Revision).zip" WorkingDirectory="$(CheckoutDirectory)\$(RemoveASCOMDirectory)"/>
 
 		<!-- Sign the executables that support the Platform installation process, these are not automatically signed by the InstallAware build process -->
-			<!-- Condition="'$(SignCode)'=='True'" -->
 		<Exec Command="$(SignToolBase256) &quot;$(CheckoutDirectory)\$(PlatformInstallerDirectory)\*.exe&quot;" 
 			ConsoleToMSBuild="true" 
 			WorkingDirectory="$(CheckoutDirectory)" />
@@ -567,26 +600,38 @@
 		<Exec Command="$(SignToolBase256) &quot;$(GacInstallFile)&quot;" 
 			ConsoleToMSBuild="true" 
 			WorkingDirectory="$(CheckoutDirectory)" />
-		<Exec Command="$(SignToolBase256) &quot;$(CheckoutDirectory)\$(PlatformInstallerDirectory)\*.dll&quot;" 
+
+		<!-- Sign all executables that will be included in the installer before packaging with InstallAware. -->
+		<Message Text="Signing Platform executables with $(SignPlatformFiles) command." />
+
+		<Exec Command="$(SignPlatformFiles)" 
 			ConsoleToMSBuild="true" 
 			WorkingDirectory="$(CheckoutDirectory)" />
-
-		<!-- Build the help files for Platform and Developer.-->
-		<MSBuild Projects="$(CheckoutDirectory)\$(PlatformHelpProject)" Properties="Configuration=$(PlatformConfiguration);Platform=AnyCPU" />
-		<MSBuild Projects="$(CheckoutDirectory)\$(DeveloperHelpProject)" Properties="Configuration=$(PlatformConfiguration);Platform=AnyCPU" />
-
+		<Message Text="Platform executables signed!" />
+		
 		<!-- Build the InstallAware installers -->
-		<Exec Command='"$(MIABuild)" "$(CheckoutDirectory)\$(PlatformInstallerProject)" $(MIAOptions)' />
+		<Exec Command='"$(MIABuild)" "$(CheckoutDirectory)\$(PlatformInstallerProject)" $(MIAOptions)' 
+			  ConsoleToMSBuild="true" />
 
 		<Message Text="Completed installer build." />
 		
 		<!-- Sign the Platform installer executables. -->
-		<Exec Command="$(SignToolBase256) &quot;$(CheckoutDirectory)\$(PlatformInstallerDirectory)\Release\single\*.exe&quot;" 
+		<Exec Command="$(SignMsiFiles) &quot;$(CheckoutDirectory)\$(PlatformInstallerDirectory)\Release\single\*.exe&quot;" 
 			ConsoleToMSBuild="true" 
 			WorkingDirectory="$(CheckoutDirectory)" />
 
 		<Message Text="Completed signing the installer." />
+	
+		<!-- Build an HTML version of the help file for use on ascom-standards.org. -->
+		<MSBuild Projects="$(CheckoutDirectory)\$(DeveloperHelpProject)"
+			Properties="CustomBeforeSHFBTargets=$(PlatformHelpFolder)\.ProjectOverrides\VS2022HtmlHelpFormat.proj; Configuration=$(PlatformConfiguration); Platform=AnyCPU;" />
 		
+		<!-- ZIP the HTML help files. -->
+	    <ZipDirectory SourceDirectory="$(HTMLHelpFileFolder)"
+            DestinationFile="$(MSBuildProjectDirectory)\HTMLHelp.$(Revision).zip" />
+		
+		<Message Text="Completed HTML Help build." />
+
 		<!-- Copy the installers back to the build root directory -->
 		<Sleep Milliseconds="1000" />
 		<ItemGroup>
