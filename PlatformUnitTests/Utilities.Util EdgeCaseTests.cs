@@ -215,14 +215,5 @@ namespace PlatformUnitTests
             util.SerialTraceFile = null;
             util.SerialTraceFile = new string('a', 1000);
         }
-
-        [Fact]
-        public void SerialTrace_ToggleRepeatedly()
-        {
-            for (int i = 0; i < 10; i++)
-            {
-                util.SerialTrace = !util.SerialTrace;
-            }
-        }
     }
 }

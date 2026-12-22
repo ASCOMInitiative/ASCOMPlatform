@@ -41,6 +41,7 @@ namespace PlatformUnitTests
             Assert.True(switchSim.GetSwitch(10));
 
             switchSim.Connected = false;
+            Marshal.ReleaseComObject(switchSim);
         }
 
         [Fact]
@@ -80,6 +81,7 @@ namespace PlatformUnitTests
             Assert.True(switchSim.GetSwitch(10));
 
             switchSim.Connected = false;
+            Marshal.ReleaseComObject(switchSim);
         }
 
         [Fact]
@@ -111,6 +113,7 @@ namespace PlatformUnitTests
             Assert.Equal<double>(5.0, switchSim.GetSwitchValue(10));
 
             switchSim.Connected = false;
+            Marshal.ReleaseComObject(switchSim);
         }
 
         [Fact]
@@ -150,6 +153,7 @@ namespace PlatformUnitTests
             Assert.Equal<double>(5.0, switchSim.GetSwitchValue(10));
 
             switchSim.Connected = false;
+            Marshal.ReleaseComObject(switchSim);
         }
 
         [Fact]
@@ -195,6 +199,7 @@ namespace PlatformUnitTests
             Assert.False(switchSim.GetSwitch(10));
 
             switchSim.Connected = false;
+            Marshal.ReleaseComObject(switchSim);
         }
 
         [Fact]
@@ -234,6 +239,8 @@ namespace PlatformUnitTests
             Assert.True(switchSim.GetSwitch(10));
 
             switchSim.Connected = false;
+            switchSim.Dispose();
+            switchSim = null;
         }
 
         [Fact]
@@ -273,6 +280,8 @@ namespace PlatformUnitTests
             Assert.Equal<double>(5.0, switchSim.GetSwitchValue(10));
 
             switchSim.Connected = false;
+            switchSim.Dispose();
+            switchSim = null;
         }
 
         [Fact]
@@ -321,6 +330,8 @@ namespace PlatformUnitTests
             Assert.False(switchSim.GetSwitch(10));
 
             switchSim.Connected = false;
+            switchSim.Dispose();
+            switchSim = null;
         }
     }
 }

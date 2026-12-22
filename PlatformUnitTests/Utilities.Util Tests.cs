@@ -1,4 +1,5 @@
 ﻿using ASCOM.Utilities;
+using Microsoft.Win32;
 using System;
 using System.Collections;
 using Xunit;
@@ -146,15 +147,54 @@ namespace PlatformUnitTests
             util.SerialTraceFile = original;
         }
 
+        // Tests that change SerialTrace must stay in this class: the setting is shared through
+        // the Profile store and xunit runs different classes in parallel.
         [Fact]
         public void SerialTrace_GetSet_Works()
         {
-            bool original = util.SerialTrace;
-            util.SerialTrace = true;
-            Assert.True(util.SerialTrace);
-            util.SerialTrace = false;
-            Assert.False(util.SerialTrace);
-            util.SerialTrace = original;
+            RestoringSerialTrace(() =>
+            {
+                util.SerialTrace = true;
+                Assert.True(util.SerialTrace);
+                util.SerialTrace = false;
+                Assert.False(util.SerialTrace);
+            });
+        }
+
+        [Fact]
+        public void SerialTrace_ToggleRepeatedly()
+        {
+            RestoringSerialTrace(() =>
+            {
+                for (int i = 0; i < 10; i++)
+                {
+                    util.SerialTrace = !util.SerialTrace;
+                }
+            });
+        }
+
+        private void RestoringSerialTrace(Action test)
+        {
+            // SerialTrace only reports on or off, so read the stored file name to be able to put it back.
+            string originalFile;
+            using (var hklm = RegistryKey.OpenBaseKey(RegistryHive.LocalMachine, RegistryView.Registry32))
+            using (var ascom = hklm.OpenSubKey(@"SOFTWARE\ASCOM"))
+            {
+                originalFile = ascom?.GetValue("SerTraceFile") as string;
+            }
+
+            try
+            {
+                test();
+            }
+            finally
+            {
+                if (!string.IsNullOrEmpty(originalFile))
+                {
+                    util.SerialTraceFile = originalFile;
+                }
+                util.SerialTrace = !string.IsNullOrEmpty(originalFile);
+            }
         }
 
         [Fact]
