@@ -250,7 +250,8 @@ namespace ASCOM.Utilities
                         {
                             TL.LogMessage("COMRegisterActions", "GuidAttribute not found, obtaining the correct class GUID from the COM registration in the registry");
 
-                            clsId = Conversions.ToString(Registry.ClassesRoot.OpenSubKey(className + @"\CLSID").GetValue("")); // Try plan B to get the GUID from the class's COM registration
+                            using RegistryKey classIdKey = Registry.ClassesRoot.OpenSubKey(className + @"\CLSID");
+                            clsId = Conversions.ToString(classIdKey.GetValue("")); // Try plan B to get the GUID from the class's COM registration
                             if (!string.IsNullOrEmpty(clsId))
                             {
                                 TL.LogMessage("ClassID", clsId);
@@ -284,7 +285,8 @@ namespace ASCOM.Utilities
                         {
                             TL.LogMessage("COMRegisterActions", string.Format("{0} GuidAttributes found, obtaining the correct class GUID from the COM registration in the registry", attributes.Length));
 
-                            clsId = Conversions.ToString(Registry.ClassesRoot.OpenSubKey(className + @"\CLSID").GetValue(""));
+                            using RegistryKey classIdKey = Registry.ClassesRoot.OpenSubKey(className + @"\CLSID");
+                            clsId = Conversions.ToString(classIdKey.GetValue(""));
                             if (!string.IsNullOrEmpty(clsId))
                             {
                                 TL.LogMessage("ClassID", clsId);
@@ -302,7 +304,8 @@ namespace ASCOM.Utilities
                 // If we have a ClassID then use it to update the class's executable relative path to a full path
                 if (!string.IsNullOrEmpty(clsId))
                 {
-                    mscoree = Conversions.ToString(Registry.ClassesRoot.OpenSubKey(string.Format(@"\CLSID\{0}\InProcServer32", clsId)).GetValue(""));
+                    using RegistryKey inProcServer32Key = Registry.ClassesRoot.OpenSubKey(string.Format(@"\CLSID\{0}\InProcServer32", clsId));
+                    mscoree = Conversions.ToString(inProcServer32Key.GetValue(""));
                     TL.LogMessage("COMRegisterActions", string.Format("Current mscoree.dll path: {0}", mscoree));
 
                     if (mscoree.ToUpperInvariant() == "MSCOREE.DLL") // This is a relative path so make it absolute
@@ -313,10 +316,14 @@ namespace ASCOM.Utilities
                         TL.LogMessage("COMRegisterActions", string.Format("Full path to the System32 directory: {0}", fullPath));
 
                         TL.LogMessage("COMRegisterActions", "Setting InProcServer32 value...");
-                        Registry.ClassesRoot.OpenSubKey(string.Format(@"\CLSID\{0}\InProcServer32", clsId), true).SetValue("", fullPath);
+                        using (RegistryKey writableInProcServer32Key = Registry.ClassesRoot.OpenSubKey(string.Format(@"\CLSID\{0}\InProcServer32", clsId), true))
+                        {
+                            writableInProcServer32Key.SetValue("", fullPath);
+                        }
                         TL.LogMessage("COMRegisterActions", string.Format("InProcServer32value set OK - {0}", fullPath));
 
-                        mscoree = Conversions.ToString(Registry.ClassesRoot.OpenSubKey(string.Format(@"\CLSID\{0}\InProcServer32", clsId)).GetValue(""));
+                        using RegistryKey updatedInProcServer32Key = Registry.ClassesRoot.OpenSubKey(string.Format(@"\CLSID\{0}\InProcServer32", clsId));
+                        mscoree = Conversions.ToString(updatedInProcServer32Key.GetValue(""));
                         TL.LogMessage("COMRegisterActions", string.Format("New mscoree.dll path: {0}", mscoree));
                     }
 
@@ -345,11 +352,9 @@ namespace ASCOM.Utilities
         internal static WaitType GetWaitType(string p_Name, WaitType p_DefaultValue)
         {
             var l_Value = default(WaitType);
-            RegistryKey m_HKCU, m_SettingsKey;
-
-            m_HKCU = Registry.CurrentUser;
-            m_HKCU.CreateSubKey(REGISTRY_UTILITIES_FOLDER);
-            m_SettingsKey = m_HKCU.OpenSubKey(REGISTRY_UTILITIES_FOLDER, true);
+            using RegistryKey m_HKCU = Registry.CurrentUser;
+            using RegistryKey createdSettingsKey = m_HKCU.CreateSubKey(REGISTRY_UTILITIES_FOLDER);
+            using RegistryKey m_SettingsKey = m_HKCU.OpenSubKey(REGISTRY_UTILITIES_FOLDER, true);
 
             try
             {
@@ -376,20 +381,16 @@ namespace ASCOM.Utilities
             }
 
             m_SettingsKey.Flush(); // Clean up registry keys
-            m_SettingsKey.Close();
             m_HKCU.Flush();
-            m_HKCU.Close();
             return l_Value;
         }
 
         internal static bool GetBool(string p_Name, bool p_DefaultValue)
         {
             var l_Value = default(bool);
-            RegistryKey m_HKCU, m_SettingsKey;
-
-            m_HKCU = Registry.CurrentUser;
-            m_HKCU.CreateSubKey(REGISTRY_UTILITIES_FOLDER);
-            m_SettingsKey = m_HKCU.OpenSubKey(REGISTRY_UTILITIES_FOLDER, true);
+            using RegistryKey m_HKCU = Registry.CurrentUser;
+            using RegistryKey createdSettingsKey = m_HKCU.CreateSubKey(REGISTRY_UTILITIES_FOLDER);
+            using RegistryKey m_SettingsKey = m_HKCU.OpenSubKey(REGISTRY_UTILITIES_FOLDER, true);
 
             try
             {
@@ -415,20 +416,16 @@ namespace ASCOM.Utilities
                 l_Value = p_DefaultValue;
             }
             m_SettingsKey.Flush(); // Clean up registry keys
-            m_SettingsKey.Close();
             m_HKCU.Flush();
-            m_HKCU.Close();
             return l_Value;
         }
 
         internal static string GetString(string p_Name, string p_DefaultValue)
         {
             string l_Value = "";
-            RegistryKey m_HKCU, m_SettingsKey;
-
-            m_HKCU = Registry.CurrentUser;
-            m_HKCU.CreateSubKey(REGISTRY_UTILITIES_FOLDER);
-            m_SettingsKey = m_HKCU.OpenSubKey(REGISTRY_UTILITIES_FOLDER, true);
+            using RegistryKey m_HKCU = Registry.CurrentUser;
+            using RegistryKey createdSettingsKey = m_HKCU.CreateSubKey(REGISTRY_UTILITIES_FOLDER);
+            using RegistryKey m_SettingsKey = m_HKCU.OpenSubKey(REGISTRY_UTILITIES_FOLDER, true);
 
             try
             {
@@ -454,20 +451,16 @@ namespace ASCOM.Utilities
                 l_Value = p_DefaultValue;
             }
             m_SettingsKey.Flush(); // Clean up registry keys
-            m_SettingsKey.Close();
             m_HKCU.Flush();
-            m_HKCU.Close();
             return l_Value;
         }
 
         internal static double GetDouble(RegistryKey p_Key, string p_Name, double p_DefaultValue)
         {
             var l_Value = default(double);
-            RegistryKey m_HKCU, m_SettingsKey;
-
-            m_HKCU = Registry.CurrentUser;
-            m_HKCU.CreateSubKey(REGISTRY_UTILITIES_FOLDER);
-            m_SettingsKey = m_HKCU.OpenSubKey(REGISTRY_UTILITIES_FOLDER, true);
+            using RegistryKey m_HKCU = Registry.CurrentUser;
+            using RegistryKey createdSettingsKey = m_HKCU.CreateSubKey(REGISTRY_UTILITIES_FOLDER);
+            using RegistryKey m_SettingsKey = m_HKCU.OpenSubKey(REGISTRY_UTILITIES_FOLDER, true);
 
             // LogMsg("GetDouble", GlobalVarsAndCode.MessageLevel.msgDebug, p_Name.ToString & " " & p_DefaultValue.ToString)
             try
@@ -494,20 +487,16 @@ namespace ASCOM.Utilities
                 l_Value = p_DefaultValue;
             }
             m_SettingsKey.Flush(); // Clean up registry keys
-            m_SettingsKey.Close();
             m_HKCU.Flush();
-            m_HKCU.Close();
             return l_Value;
         }
 
         internal static DateTime GetDate(string p_Name, DateTime p_DefaultValue)
         {
             var l_Value = default(DateTime);
-            RegistryKey m_HKCU, m_SettingsKey;
-
-            m_HKCU = Registry.CurrentUser;
-            m_HKCU.CreateSubKey(REGISTRY_UTILITIES_FOLDER);
-            m_SettingsKey = m_HKCU.OpenSubKey(REGISTRY_UTILITIES_FOLDER, true);
+            using RegistryKey m_HKCU = Registry.CurrentUser;
+            using RegistryKey createdSettingsKey = m_HKCU.CreateSubKey(REGISTRY_UTILITIES_FOLDER);
+            using RegistryKey m_SettingsKey = m_HKCU.OpenSubKey(REGISTRY_UTILITIES_FOLDER, true);
 
             try
             {
@@ -533,25 +522,19 @@ namespace ASCOM.Utilities
                 l_Value = p_DefaultValue;
             }
             m_SettingsKey.Flush(); // Clean up registry keys
-            m_SettingsKey.Close();
             m_HKCU.Flush();
-            m_HKCU.Close();
             return l_Value;
         }
 
         internal static void SetName(string p_Name, string p_Value)
         {
-            RegistryKey m_HKCU, m_SettingsKey;
-
-            m_HKCU = Registry.CurrentUser;
-            m_HKCU.CreateSubKey(REGISTRY_UTILITIES_FOLDER);
-            m_SettingsKey = m_HKCU.OpenSubKey(REGISTRY_UTILITIES_FOLDER, true);
+            using RegistryKey m_HKCU = Registry.CurrentUser;
+            using RegistryKey createdSettingsKey = m_HKCU.CreateSubKey(REGISTRY_UTILITIES_FOLDER);
+            using RegistryKey m_SettingsKey = m_HKCU.OpenSubKey(REGISTRY_UTILITIES_FOLDER, true);
 
             m_SettingsKey.SetValue(p_Name, p_Value.ToString(), RegistryValueKind.String);
             m_SettingsKey.Flush(); // Clean up registry keys
-            m_SettingsKey.Close();
             m_HKCU.Flush();
-            m_HKCU.Close();
         }
 
         #endregion
@@ -1017,7 +1000,7 @@ namespace ASCOM.Utilities
             PEReader inProcServer = null;
             bool isRegistered64Bit;
             Bitness inprocServerBitness;
-            RegistryKey RK, rkInprocServer32;
+            RegistryKey RK = null;
             string clsId, inprocFilePath, codeBase;
             RegistryKey RK32 = null;
             RegistryKey RK64 = null;
@@ -1029,7 +1012,9 @@ namespace ASCOM.Utilities
 
             string CompatibilityMessage = ""; // Set default return value as OK
 
-            TL.LogMessage("DriverCompatibility", $"     ProgID: {progID}, Testing for compatibility with application Bitness: {applicationBitness} on an OS with bitness: {OSBits()}");
+            try
+            {
+                TL.LogMessage("DriverCompatibility", $"     ProgID: {progID}, Testing for compatibility with application Bitness: {applicationBitness} on an OS with bitness: {OSBits()}");
 
             // Parse the COM registry section to determine whether this ProgID is an in-process DLL server.
             // If it is then parse the executable to determine whether it is a 32bit only driver and give a suitable message if it is
@@ -1074,7 +1059,7 @@ namespace ASCOM.Utilities
                         if (RK is not null) // We have a CLSID entry so process it
                         {
                             using RegistryKey registeredClsidKey = RK;
-                            rkInprocServer32 = registeredClsidKey.OpenSubKey("InprocServer32");
+                            using RegistryKey rkInprocServer32 = registeredClsidKey.OpenSubKey("InprocServer32");
                             if (rkInprocServer32 is not null) // This is an in process server so test for compatibility
                             {
                                 inprocFilePath = rkInprocServer32.GetValue("", "").ToString(); // Get the file location from the default position
@@ -1232,7 +1217,6 @@ namespace ASCOM.Utilities
                                     // No codebase so can't test this driver, don't give an error message, just have to take a chance!
                                     TL.LogMessage("DriverCompatibility", "No codebase so can't test this driver, don't give an error message, just have to take a chance!");
                                 }
-                                rkInprocServer32.Close(); // Clean up the InProcServer registry key
                             }
                             else
                             {
@@ -1276,7 +1260,7 @@ namespace ASCOM.Utilities
                         {
                             using RegistryKey selectedClsidKey = RK;
                             TL.LogMessage("DriverCompatibility", "     Found CLSID entry");
-                            rkInprocServer32 = selectedClsidKey.OpenSubKey("InprocServer32");
+                            using RegistryKey rkInprocServer32 = selectedClsidKey.OpenSubKey("InprocServer32");
 
                             if (rkInprocServer32 is not null) // This is an in process server so test for compatibility
                             {
@@ -1415,7 +1399,6 @@ namespace ASCOM.Utilities
                                     TL.LogMessage("DriverCompatibility", "No codebase or not a DLL so can't test this driver, don't give an error message, just have to take a chance!");
                                 } // Process as a native executable
 
-                                rkInprocServer32.Close(); // Clean up the InProcServer registry key
                             } // This is an in process server so test for compatibility
                             else // This is not an in-process DLL so no need to test further and no error message to return
                             {
@@ -1494,8 +1477,15 @@ namespace ASCOM.Utilities
                 CompatibilityMessage = $"This driver is not registered for COM - Can't find the HKCR\\{progID} ProgID entry, please re-install.";
             } // ProgID does not exist
 
-            TL.LogMessage("DriverCompatibility", "     Returning: \"" + CompatibilityMessage + "\"");
-            return CompatibilityMessage;
+                TL.LogMessage("DriverCompatibility", "     Returning: \"" + CompatibilityMessage + "\"");
+                return CompatibilityMessage;
+            }
+            finally
+            {
+                RK?.Close();
+                RK32?.Close();
+                RK64?.Close();
+            }
         }
 
         /// <summary>
