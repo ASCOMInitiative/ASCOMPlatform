@@ -1,0 +1,43 @@
+diff --git a/ASCOM.Utilities/ASCOM.Utilities/RegistryAccess.cs b/ASCOM.Utilities/ASCOM.Utilities/RegistryAccess.cs
+index 2aab809c..0043e46d 100644
+--- a/ASCOM.Utilities/ASCOM.Utilities/RegistryAccess.cs
++++ b/ASCOM.Utilities/ASCOM.Utilities/RegistryAccess.cs
+@@ -31,8 +31,6 @@ namespace ASCOM.Utilities
+ 
+         private Stopwatch sw, swSupport;
+ 
+-        private List<IntPtr> HandleList = new List<IntPtr>();
+-
+         /// <summary>
+         /// Enum containing all the possible registry access rights values. The built-in RegistryRights enum only has a partial collection
+         /// and often returns values such as -1 or large positive and negative integer values when converted to a string
+@@ -1603,9 +1601,6 @@ namespace ASCOM.Utilities
+         [DllImport("advapi32.dll", CharSet = CharSet.Auto)]
+         private static extern int RegCreateKeyEx(IntPtr hKey, string lpSubKey, int Reserved, IntPtr lpClass, int dwOptions, int samDesired, int lpSecurityAttributes, out int phkResult, out int lpdwDisposition);
+ 
+-        [DllImport("kernel32.dll", CharSet = CharSet.Auto)]
+-        private static extern int CloseHandle(IntPtr hObject);
+-
+         /// <summary>
+         /// Open a registry key with given access e.g. the 32 bit or 64bit registry view on a 64bit OS
+         /// </summary>
+@@ -1631,18 +1626,16 @@ namespace ASCOM.Utilities
+                 Rights = (int)RegistryRights.WriteKey;
+                 // hKey                             SubKey      Res lpClass     dwOpts samDesired     SecAttr      Handle        Disp
+                 result = RegistryAccess.RegCreateKeyEx(GetRegistryKeyHandle(parentKey), keyName, 0, IntPtr.Zero, 0, Rights | (int)options, IntPtr.Zero.ToInt32(), out subKeyHandle, out disposition);
+-                HandleList.Add((IntPtr)subKeyHandle);
+             }
+             else
+             {
+                 result = RegistryAccess.RegOpenKeyEx(GetRegistryKeyHandle(parentKey), keyName, 0, Rights | (int)options, out subKeyHandle);
+-                HandleList.Add((IntPtr)subKeyHandle);
+             }
+ 
+             switch (result)
+             {
+                 case 0: // All OK so return result
+-                    return PointerToRegistryKey((IntPtr)subKeyHandle, writeable, false, options); // Now pass the options as well for Framework 4 compatibility
++                    return PointerToRegistryKey((IntPtr)subKeyHandle, writeable, true, options); // The returned key owns the handle, so closing or finalising the key releases it
+ 
+                 case 2: // Key not found so return nothing
+                     throw new ProfilePersistenceException("Cannot open key " + keyName + " as it does not exist - Result: 0x" + Conversion.Hex(result)); // Some other error so throw an error

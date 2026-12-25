@@ -31,8 +31,6 @@ namespace ASCOM.Utilities
 
         private Stopwatch sw, swSupport;
 
-        private List<IntPtr> HandleList = new List<IntPtr>();
-
         /// <summary>
         /// Enum containing all the possible registry access rights values. The built-in RegistryRights enum only has a partial collection
         /// and often returns values such as -1 or large positive and negative integer values when converted to a string
@@ -158,6 +156,8 @@ namespace ASCOM.Utilities
                 else
                 {
                     TL.LogMessageCrLf(@"RegistryAccess.New - Profile not found in registry at HKLM\" + REGISTRY_ROOT_KEY_NAME, ex.ToString());
+                    ProfileRegKey?.Close();
+                    ProfileRegKey = null;
                     throw new ProfilePersistenceException(@"RegistryAccess.New - Profile not found in registry at HKLM\" + REGISTRY_ROOT_KEY_NAME, ex);
                 }
             }
@@ -170,6 +170,8 @@ namespace ASCOM.Utilities
                 else
                 {
                     TL.LogMessageCrLf("RegistryAccess.New Unexpected exception:", ex.ToString());
+                    ProfileRegKey?.Close();
+                    ProfileRegKey = null;
                     throw new ProfilePersistenceException("RegistryAccess.New - Unexpected exception", ex);
                 }
             }
@@ -765,7 +767,9 @@ namespace ASCOM.Utilities
                 }
 
                 // Make sure we have a valid key now that we have migrated the profile to the registry
-                ProfileRegKey = OpenSubKey3264(Registry.LocalMachine, REGISTRY_ROOT_KEY_NAME, true, RegistryAccessRights.Wow64_32Key);
+                RegistryKey restoredProfileRegKey = OpenSubKey3264(Registry.LocalMachine, REGISTRY_ROOT_KEY_NAME, true, RegistryAccessRights.Wow64_32Key);
+                ProfileRegKey?.Close();
+                ProfileRegKey = restoredProfileRegKey;
 
                 sw.Stop();
                 LogMessage("ElapsedTime", "  " + sw.ElapsedMilliseconds + " milliseconds");
@@ -1023,15 +1027,14 @@ namespace ASCOM.Utilities
 
         private void Backup50()
         {
-            RegistryKey FromKey, ToKey;
             Stopwatch swLocal;
             string PlatformVersion;
 
             swLocal = Stopwatch.StartNew();
 
             // FromKey = Registry.LocalMachine.OpenSubKey(REGISTRY_ROOT_KEY_NAME, True)
-            FromKey = OpenSubKey3264(Registry.LocalMachine, REGISTRY_ROOT_KEY_NAME, false, RegistryAccessRights.Wow64_32Key);
-            ToKey = Registry.CurrentUser.CreateSubKey(REGISTRY_ROOT_KEY_NAME + @"\" + REGISTRY_5_BACKUP_SUBKEY);
+            using RegistryKey FromKey = OpenSubKey3264(Registry.LocalMachine, REGISTRY_ROOT_KEY_NAME, false, RegistryAccessRights.Wow64_32Key);
+            using RegistryKey ToKey = Registry.CurrentUser.CreateSubKey(REGISTRY_ROOT_KEY_NAME + @"\" + REGISTRY_5_BACKUP_SUBKEY);
             PlatformVersion = ToKey.GetValue("PlatformVersion", "").ToString(); // Test whether we have already backed up the profile
             if (string.IsNullOrEmpty(PlatformVersion))
             {
@@ -1042,9 +1045,6 @@ namespace ASCOM.Utilities
             {
                 LogMessage("Backup50", @"Platform 5 backup found at HKCU\" + REGISTRY_ROOT_KEY_NAME + @"\" + REGISTRY_5_BACKUP_SUBKEY + ", no further action taken.");
             }
-
-            FromKey.Close(); // Close the key after migration
-            ToKey.Close();
 
             swLocal.Stop();
             LogMessage("Backup50", "ElapsedTime " + swLocal.ElapsedMilliseconds + " milliseconds");
@@ -1070,7 +1070,6 @@ namespace ASCOM.Utilities
             // Subroutine to control the migration of a Platform 5.5 profile to Platform 6
             var Values = new SortedList<string, string>();
             Stopwatch swLocal;
-            RegistryKey Key;
             RegistrySecurity KeySec;
             RegistryAccessRule RegAccessRule;
             SecurityIdentifier DomainSid, Ident;
@@ -1094,21 +1093,27 @@ namespace ASCOM.Utilities
             {
                 LogMessage("SetRegistryACL", "Listing base key ACLs in 64bit mode");
                 ListRegistryACLs(Registry.ClassesRoot, "HKEY_CLASSES_ROOT");
-                ListRegistryACLs(Registry.LocalMachine.OpenSubKey("SOFTWARE"), @"HKEY_LOCAL_MACHINE\SOFTWARE");
-                ListRegistryACLs(Registry.LocalMachine.OpenSubKey(@"SOFTWARE\Microsoft"), @"HKEY_LOCAL_MACHINE\SOFTWARE\Microsoft");
-                ListRegistryACLs(OpenSubKey3264(Registry.LocalMachine, "SOFTWARE", true, RegistryAccessRights.Wow64_64Key), @"HKEY_LOCAL_MACHINE\SOFTWARE\Wow6432Node");
-                ListRegistryACLs(OpenSubKey3264(Registry.LocalMachine, @"SOFTWARE\Microsoft", true, RegistryAccessRights.Wow64_32Key), @"HKEY_LOCAL_MACHINE\SOFTWARE\Wow6432Node\Microsoft");
+                using (RegistryKey softwareKey = Registry.LocalMachine.OpenSubKey("SOFTWARE"))
+                    ListRegistryACLs(softwareKey, @"HKEY_LOCAL_MACHINE\SOFTWARE");
+                using (RegistryKey microsoftKey = Registry.LocalMachine.OpenSubKey(@"SOFTWARE\Microsoft"))
+                    ListRegistryACLs(microsoftKey, @"HKEY_LOCAL_MACHINE\SOFTWARE\Microsoft");
+                using (RegistryKey softwareKey = OpenSubKey3264(Registry.LocalMachine, "SOFTWARE", true, RegistryAccessRights.Wow64_64Key))
+                    ListRegistryACLs(softwareKey, @"HKEY_LOCAL_MACHINE\SOFTWARE\Wow6432Node");
+                using (RegistryKey microsoftKey = OpenSubKey3264(Registry.LocalMachine, @"SOFTWARE\Microsoft", true, RegistryAccessRights.Wow64_32Key))
+                    ListRegistryACLs(microsoftKey, @"HKEY_LOCAL_MACHINE\SOFTWARE\Wow6432Node\Microsoft");
             }
             else
             {
                 LogMessage("SetRegistryACL", "Listing base key ACLS in 32bit mode");
                 ListRegistryACLs(Registry.ClassesRoot, "HKEY_CLASSES_ROOT");
-                ListRegistryACLs(Registry.LocalMachine.OpenSubKey("SOFTWARE"), @"HKEY_LOCAL_MACHINE\SOFTWARE");
-                ListRegistryACLs(Registry.LocalMachine.OpenSubKey(@"SOFTWARE\Microsoft"), @"HKEY_LOCAL_MACHINE\SOFTWARE\Microsoft");
+                using (RegistryKey softwareKey = Registry.LocalMachine.OpenSubKey("SOFTWARE"))
+                    ListRegistryACLs(softwareKey, @"HKEY_LOCAL_MACHINE\SOFTWARE");
+                using (RegistryKey microsoftKey = Registry.LocalMachine.OpenSubKey(@"SOFTWARE\Microsoft"))
+                    ListRegistryACLs(microsoftKey, @"HKEY_LOCAL_MACHINE\SOFTWARE\Microsoft");
             }
 
             LogMessage("SetRegistryACL", @"Creating root ASCOM key ""\""");
-            Key = OpenSubKey3264(Registry.LocalMachine, REGISTRY_ROOT_KEY_NAME, true, RegistryAccessRights.Wow64_32Key); // Always create the key in the 32bit portion of the registry for backward compatibility
+            using RegistryKey Key = OpenSubKey3264(Registry.LocalMachine, REGISTRY_ROOT_KEY_NAME, true, RegistryAccessRights.Wow64_32Key); // Always create the key in the 32bit portion of the registry for backward compatibility
 
             LogMessage("SetRegistryACL", "Retrieving ASCOM key ACL rule");
             TL.BlankLine();
@@ -1180,8 +1185,6 @@ namespace ASCOM.Utilities
 
             LogMessage("SetRegistryACL", "Flushing key");
             Key.Flush(); // Flush the key to make sure the permission is committed
-            LogMessage("SetRegistryACL", "Closing key");
-            Key.Close(); // Close the key after migration
 
             swLocal.Stop();
             LogMessage("SetRegistryACL", "ElapsedTime " + swLocal.ElapsedMilliseconds + " milliseconds");
@@ -1492,17 +1495,14 @@ namespace ASCOM.Utilities
 
         private void Restore50()
         {
-            RegistryKey FromKey, ToKey;
             Stopwatch swLocal;
 
             swLocal = Stopwatch.StartNew();
 
-            FromKey = Registry.CurrentUser.CreateSubKey(REGISTRY_ROOT_KEY_NAME + @"\" + REGISTRY_5_BACKUP_SUBKEY);
-            ToKey = OpenSubKey3264(Registry.LocalMachine, REGISTRY_ROOT_KEY_NAME, true, RegistryAccessRights.Wow64_32Key);
+            using RegistryKey FromKey = Registry.CurrentUser.CreateSubKey(REGISTRY_ROOT_KEY_NAME + @"\" + REGISTRY_5_BACKUP_SUBKEY);
+            using RegistryKey ToKey = OpenSubKey3264(Registry.LocalMachine, REGISTRY_ROOT_KEY_NAME, true, RegistryAccessRights.Wow64_32Key);
             LogMessage("Restore50", "Restoring Profile 5 to " + ToKey.Name);
             CopyRegistry(FromKey, ToKey);
-            FromKey.Close(); // Close the key after migration
-            ToKey.Close();
 
             swLocal.Stop();
             LogMessage("Restore50", "ElapsedTime " + swLocal.ElapsedMilliseconds + " milliseconds");
@@ -1510,17 +1510,14 @@ namespace ASCOM.Utilities
 
         private void Restore55()
         {
-            RegistryKey FromKey, ToKey;
             Stopwatch swLocal;
 
             swLocal = Stopwatch.StartNew();
 
-            FromKey = Registry.CurrentUser.OpenSubKey(REGISTRY_ROOT_KEY_NAME + @"\" + REGISTRY_55_BACKUP_SUBKEY);
-            ToKey = OpenSubKey3264(Registry.LocalMachine, REGISTRY_ROOT_KEY_NAME, true, RegistryAccessRights.Wow64_32Key);
+            using RegistryKey FromKey = Registry.CurrentUser.OpenSubKey(REGISTRY_ROOT_KEY_NAME + @"\" + REGISTRY_55_BACKUP_SUBKEY);
+            using RegistryKey ToKey = OpenSubKey3264(Registry.LocalMachine, REGISTRY_ROOT_KEY_NAME, true, RegistryAccessRights.Wow64_32Key);
             LogMessage("Restore55", "Restoring Profile 5.5 to " + ToKey.Name);
             CopyRegistry(FromKey, ToKey);
-            FromKey.Close(); // Close the key after migration
-            ToKey.Close();
 
             swLocal.Stop();
             LogMessage("Restore55", "ElapsedTime " + swLocal.ElapsedMilliseconds + " milliseconds");
@@ -1603,9 +1600,6 @@ namespace ASCOM.Utilities
         [DllImport("advapi32.dll", CharSet = CharSet.Auto)]
         private static extern int RegCreateKeyEx(IntPtr hKey, string lpSubKey, int Reserved, IntPtr lpClass, int dwOptions, int samDesired, int lpSecurityAttributes, out int phkResult, out int lpdwDisposition);
 
-        [DllImport("kernel32.dll", CharSet = CharSet.Auto)]
-        private static extern int CloseHandle(IntPtr hObject);
-
         /// <summary>
         /// Open a registry key with given access e.g. the 32 bit or 64bit registry view on a 64bit OS
         /// </summary>
@@ -1631,18 +1625,16 @@ namespace ASCOM.Utilities
                 Rights = (int)RegistryRights.WriteKey;
                 // hKey                             SubKey      Res lpClass     dwOpts samDesired     SecAttr      Handle        Disp
                 result = RegistryAccess.RegCreateKeyEx(GetRegistryKeyHandle(parentKey), keyName, 0, IntPtr.Zero, 0, Rights | (int)options, IntPtr.Zero.ToInt32(), out subKeyHandle, out disposition);
-                HandleList.Add((IntPtr)subKeyHandle);
             }
             else
             {
                 result = RegistryAccess.RegOpenKeyEx(GetRegistryKeyHandle(parentKey), keyName, 0, Rights | (int)options, out subKeyHandle);
-                HandleList.Add((IntPtr)subKeyHandle);
             }
 
             switch (result)
             {
                 case 0: // All OK so return result
-                    return PointerToRegistryKey((IntPtr)subKeyHandle, writeable, false, options); // Now pass the options as well for Framework 4 compatibility
+                    return PointerToRegistryKey((IntPtr)subKeyHandle, writeable, true, options); // The returned key owns the handle, so closing or finalising the key releases it
 
                 case 2: // Key not found so return nothing
                     throw new ProfilePersistenceException("Cannot open key " + keyName + " as it does not exist - Result: 0x" + Conversion.Hex(result)); // Some other error so throw an error

@@ -1370,21 +1370,20 @@ namespace ASCOM.Utilities
 
         private void GetApplicationViaProgID(AstronomyApplication Application, string ProgID)
         {
-            RegistryAccess Reg;
-            RegistryKey AppKey;
             string CLSIDString;
             string FileName;
-            Reg = new RegistryAccess();
+            using RegistryAccess Reg = new RegistryAccess();
 
             try
             {
-                AppKey = Reg.OpenSubKey3264(Registry.ClassesRoot, ProgID + @"\CLSID", false, RegistryAccess.RegistryAccessRights.Wow64_32Key);
-                CLSIDString = Conversions.ToString(AppKey.GetValue("", ""));
-                AppKey.Close();
+                using (RegistryKey AppKey = Reg.OpenSubKey3264(Registry.ClassesRoot, ProgID + @"\CLSID", false, RegistryAccess.RegistryAccessRights.Wow64_32Key))
+                    CLSIDString = Conversions.ToString(AppKey.GetValue("", ""));
+
                 if (!string.IsNullOrEmpty(CLSIDString)) // Got a GUID value so try and process it
                 {
-                    AppKey = Reg.OpenSubKey3264(Registry.ClassesRoot, @"CLSID\" + CLSIDString + @"\LocalServer32", false, RegistryAccess.RegistryAccessRights.Wow64_32Key);
-                    FileName = Conversions.ToString(AppKey.GetValue("", ""));
+                    using (RegistryKey AppKey = Reg.OpenSubKey3264(Registry.ClassesRoot, @"CLSID\" + CLSIDString + @"\LocalServer32", false, RegistryAccess.RegistryAccessRights.Wow64_32Key))
+                        FileName = Conversions.ToString(AppKey.GetValue("", ""));
+
                     FileName = FileName.Trim(['"']); // TrimChars)
                     if (!string.IsNullOrEmpty(FileName)) // We have a file name so see if it exists
                     {
@@ -1418,23 +1417,21 @@ namespace ASCOM.Utilities
 
         private void GetApplicationViaAppid(AstronomyApplication Application, string Executable)
         {
-            RegistryAccess Reg;
-            RegistryKey AppKey;
             string CLSIDString;
             string FileName;
-            Reg = new RegistryAccess();
+            using RegistryAccess Reg = new RegistryAccess();
 
-            AppKey = Registry.ClassesRoot.OpenSubKey(@"AppId\" + Executable, false);
+            using RegistryKey AppKey = Registry.ClassesRoot.OpenSubKey(@"AppId\" + Executable, false);
             if (AppKey is not null)
             {
                 CLSIDString = Conversions.ToString(AppKey.GetValue("AppID", ""));
-                AppKey.Close();
                 if (!string.IsNullOrEmpty(CLSIDString)) // Got a GUID value so try and process it
                 {
                     try
                     {
-                        AppKey = Reg.OpenSubKey3264(Registry.ClassesRoot, @"CLSID\" + CLSIDString + @"\LocalServer32", false, RegistryAccess.RegistryAccessRights.Wow64_32Key);
-                        FileName = Conversions.ToString(AppKey.GetValue("", ""));
+                        using (RegistryKey LocalServerKey = Reg.OpenSubKey3264(Registry.ClassesRoot, @"CLSID\" + CLSIDString + @"\LocalServer32", false, RegistryAccess.RegistryAccessRights.Wow64_32Key))
+                            FileName = Conversions.ToString(LocalServerKey.GetValue("", ""));
+
                         if (!string.IsNullOrEmpty(FileName)) // We have a file name so see if it exists
                         {
                             if (File.Exists(FileName)) // Get details
@@ -9030,6 +9027,18 @@ namespace ASCOM.Utilities
 
         private void RecurseRegistrySecurity(RegistryKey Key)
         {
+            try
+            {
+                RecurseRegistrySecurityCore(Key);
+            }
+            finally
+            {
+                Key?.Close();
+            }
+        }
+
+        private void RecurseRegistrySecurityCore(RegistryKey Key)
+        {
             string[] SubKeys;
             RegistrySecurity sec;
             bool FoundFullAccess = false;
@@ -9298,6 +9307,18 @@ namespace ASCOM.Utilities
         }
 
         private void RecurseRegistry(RegistryKey Key)
+        {
+            try
+            {
+                RecurseRegistryCore(Key);
+            }
+            finally
+            {
+                Key?.Close();
+            }
+        }
+
+        private void RecurseRegistryCore(RegistryKey Key)
         {
             string[] ValueNames, SubKeys;
             string DisplayName;
@@ -9935,9 +9956,9 @@ namespace ASCOM.Utilities
 
         private void CheckCOMRegistration(string ProgID, string COMFile, Bitness Bitness)
         {
-            RegistryKey RKeyProgID, RKeyCLSIDValue, RKeyCLSID, RKeyInprocServer32;
+            RegistryKey RKeyProgID = null, RKeyCLSIDValue = null, RKeyCLSID = null, RKeyInprocServer32 = null;
             string CLSID, InprocServer32, ASCOMPath;
-            var RegAccess = new RegistryAccess();
+            using RegistryAccess RegAccess = new RegistryAccess();
             var PathShell = new StringBuilder(260);
             string RegSvr32Path;
             Process P;
@@ -10083,7 +10104,13 @@ namespace ASCOM.Utilities
             {
                 LogException("HelperHijacking", "Exception: " + ex.ToString());
             }
-
+            finally
+            {
+                RKeyInprocServer32?.Close();
+                RKeyCLSID?.Close();
+                RKeyCLSIDValue?.Close();
+                RKeyProgID?.Close();
+            }
         }
 
         private void LogError(string Section, string Message)

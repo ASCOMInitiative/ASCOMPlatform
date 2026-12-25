@@ -1073,8 +1073,8 @@ namespace ASCOM.Utilities
 
                         if (RK is not null) // We have a CLSID entry so process it
                         {
-                            rkInprocServer32 = RK.OpenSubKey("InprocServer32");
-                            RK.Close();
+                            using RegistryKey registeredClsidKey = RK;
+                            rkInprocServer32 = registeredClsidKey.OpenSubKey("InprocServer32");
                             if (rkInprocServer32 is not null) // This is an in process server so test for compatibility
                             {
                                 inprocFilePath = rkInprocServer32.GetValue("", "").ToString(); // Get the file location from the default position
@@ -1254,9 +1254,17 @@ namespace ASCOM.Utilities
 
                             TL.LogMessage("DriverCompatibility", "     Running on a 64bit OS, 32bit Registered: " + (RK32 is not null) + ", 64Bit Registered: " + (RK64 is not null));
                             if (RK32 is not null) // We are testing as a 32bit app so, if there is a 32bit key, return this
+                            {
                                 RK = RK32;
+                                RK64?.Close();
+                                RK64 = null;
+                            }
                             else // Otherwise return the 64bit key
+                            {
                                 RK = RK64;
+                                RK32?.Close();
+                                RK32 = null;
+                            }
                         }// 64bit OS - Test as a 32bit app on a 64bit OS
                         else // 32bit OS - Test as a 32bit app
                         {
@@ -1266,9 +1274,9 @@ namespace ASCOM.Utilities
 
                         if (RK is not null) // We have a CLSID entry so process it
                         {
+                            using RegistryKey selectedClsidKey = RK;
                             TL.LogMessage("DriverCompatibility", "     Found CLSID entry");
-                            rkInprocServer32 = RK.OpenSubKey("InprocServer32");
-                            RK.Close();
+                            rkInprocServer32 = selectedClsidKey.OpenSubKey("InprocServer32");
 
                             if (rkInprocServer32 is not null) // This is an in process server so test for compatibility
                             {
@@ -1437,10 +1445,11 @@ namespace ASCOM.Utilities
 
                                 if (RK != null) // Found a CLSID entry
                                 {
+                                    using RegistryKey clsidKey = RK;
                                     TL.LogMessage("DriverCompatibility", "     Found CLSID key (32bit application running on a 64bit OS)");
 
                                     // Read the LocalServer32 key default value , if present
-                                    RegistryKey registryKey = RK.OpenSubKey("LocalServer32");
+                                    using RegistryKey registryKey = clsidKey.OpenSubKey("LocalServer32");
                                     if (registryKey != null) // LocalServer32 key exists
                                     {
                                         TL.LogMessage("DriverCompatibility", "     Found CLSID\\LocalServer32 key (32bit application running on a 64bit OS)");
