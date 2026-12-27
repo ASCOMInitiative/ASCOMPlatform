@@ -11,7 +11,6 @@ using System.Security.Principal;
 using System.Text;
 using ASCOM.Utilities.Exceptions;
 using ASCOM.Utilities.Interfaces;
-using Microsoft.VisualBasic;
 using Microsoft.Win32;
 using static ASCOM.Utilities.Global;
 
@@ -223,7 +222,7 @@ namespace ASCOM.Utilities
                 sw.Start(); // Start timing this call
                 TL.LogMessage("CreateKey", "SubKey: \"" + p_SubKeyName + "\"");
 
-                p_SubKeyName = Strings.Trim(p_SubKeyName); // Normalise the string:
+                p_SubKeyName = p_SubKeyName?.Trim(); // Normalise the string:
                 switch (p_SubKeyName ?? "")  // Null path so do nothing
                                              // Create the sub-key
                 {
@@ -960,8 +959,8 @@ namespace ASCOM.Utilities
         private string CleanSubKey(string SubKey)
         {
             // Remove leading "\" if it exists as this is not legal in a sub-key name. "\" in the middle of a sub-key name is legal however
-            if (Strings.Left(SubKey, 1) == @"\")
-                return Strings.Mid(SubKey, 2);
+            if (SubKey.StartsWith(@"\"))
+                return SubKey.Substring(1);
             return SubKey;
         }
 
@@ -1061,7 +1060,7 @@ namespace ASCOM.Utilities
             RuleCollection = KeySec.GetAccessRules(true, true, typeof(NTAccount)); // Get the access rules
 
             foreach (RegistryAccessRule RegRule in RuleCollection) // Iterate over the rule set and list them
-                LogMessage("ListRegistryACLs", RegRule.AccessControlType.ToString() + " " + RegRule.IdentityReference.ToString() + " " + ((RegistryAccessRights)RegRule.RegistryRights).ToString() + " " + Interaction.IIf(RegRule.IsInherited, "Inherited", "NotInherited").ToString() + " " + RegRule.InheritanceFlags.ToString() + " " + RegRule.PropagationFlags.ToString());
+                LogMessage("ListRegistryACLs", RegRule.AccessControlType.ToString() + " " + RegRule.IdentityReference.ToString() + " " + ((RegistryAccessRights)RegRule.RegistryRights).ToString() + " " + (RegRule.IsInherited ? "Inherited" : "NotInherited") + " " + RegRule.InheritanceFlags.ToString() + " " + RegRule.PropagationFlags.ToString());
             TL.BlankLine();
         }
 
@@ -1124,7 +1123,7 @@ namespace ASCOM.Utilities
             {
                 try
                 {
-                    LogMessage("SetRegistryACL Before", RegRule.AccessControlType.ToString() + " " + RegRule.IdentityReference.ToString() + " " + ((RegistryAccessRights)RegRule.RegistryRights).ToString() + " " + Interaction.IIf(RegRule.IsInherited, "Inherited", "NotInherited").ToString() + " " + RegRule.InheritanceFlags.ToString() + " " + RegRule.PropagationFlags.ToString());
+                    LogMessage("SetRegistryACL Before", RegRule.AccessControlType.ToString() + " " + RegRule.IdentityReference.ToString() + " " + ((RegistryAccessRights)RegRule.RegistryRights).ToString() + " " + (RegRule.IsInherited ? "Inherited" : "NotInherited") + " " + RegRule.InheritanceFlags.ToString() + " " + RegRule.PropagationFlags.ToString());
                 }
                 catch (Exception ex) // Report but ignore errors when logging information
                 {
@@ -1151,7 +1150,7 @@ namespace ASCOM.Utilities
                 {
                     try
                     {
-                        LogMessage("SetRegistryACL Canon", RegRule.AccessControlType.ToString() + " " + RegRule.IdentityReference.ToString() + " " + ((RegistryAccessRights)RegRule.RegistryRights).ToString() + " " + Interaction.IIf(RegRule.IsInherited, "Inherited", "NotInherited").ToString() + " " + RegRule.InheritanceFlags.ToString() + " " + RegRule.PropagationFlags.ToString());
+                        LogMessage("SetRegistryACL Canon", RegRule.AccessControlType.ToString() + " " + RegRule.IdentityReference.ToString() + " " + ((RegistryAccessRights)RegRule.RegistryRights).ToString() + " " + (RegRule.IsInherited ? "Inherited" : "NotInherited") + " " + RegRule.InheritanceFlags.ToString() + " " + RegRule.PropagationFlags.ToString());
                     }
                     catch (Exception ex) // Report but ignore errors when logging information
                     {
@@ -1171,7 +1170,7 @@ namespace ASCOM.Utilities
             {
                 try
                 {
-                    LogMessage("SetRegistryACL After", RegRule.AccessControlType.ToString() + " " + RegRule.IdentityReference.ToString() + " " + ((RegistryAccessRights)RegRule.RegistryRights).ToString() + " " + Interaction.IIf(RegRule.IsInherited, "Inherited", "NotInherited").ToString() + " " + RegRule.InheritanceFlags.ToString() + " " + RegRule.PropagationFlags.ToString());
+                    LogMessage("SetRegistryACL After", RegRule.AccessControlType.ToString() + " " + RegRule.IdentityReference.ToString() + " " + ((RegistryAccessRights)RegRule.RegistryRights).ToString() + " " + (RegRule.IsInherited ? "Inherited" : "NotInherited") + " " + RegRule.InheritanceFlags.ToString() + " " + RegRule.PropagationFlags.ToString());
                 }
                 catch (Exception ex) // Report but ignore errors when logging information
                 {
@@ -1237,7 +1236,7 @@ namespace ASCOM.Utilities
                         try
                         {
                             LogMessage("CanonicalizeDacl", "Found Inherited Ace");
-                            LogMessage("CanonicalizeDacl", "Found Inherited Ace,                  " + Interaction.IIf(ace.AceType == AceType.AccessAllowed, "Allow", "Deny").ToString() + ": " + ace.SecurityIdentifier.Translate(Type.GetType("System.Security.Principal.NTAccount")).ToString() + " " + ((RegistryAccessRights)ace.AccessMask).ToString().ToString() + " " + ace.AceFlags.ToString());
+                            LogMessage("CanonicalizeDacl", "Found Inherited Ace,                  " + (ace.AceType == AceType.AccessAllowed ? "Allow" : "Deny") + ": " + ace.SecurityIdentifier.Translate(Type.GetType("System.Security.Principal.NTAccount")).ToString() + " " + ((RegistryAccessRights)ace.AccessMask).ToString().ToString() + " " + ace.AceFlags.ToString());
                             inheritedDacl.Add(ace);
                         }
                         catch (Exception ex1)
@@ -1339,7 +1338,7 @@ namespace ASCOM.Utilities
                         LogMessage("CanonicalizeDacl", "Adding NonInherited Implicit Deny Ace");
                         newDacl.InsertAce(aceIndex, ace);
                         aceIndex += 1;
-                        LogMessage("CanonicalizeDacl", "Added NonInherited Implicit Deny Ace,         " + Interaction.IIf(ace.AceType == AceType.AccessAllowed, "Allow", " Deny").ToString() + ": " + ace.SecurityIdentifier.Translate(Type.GetType("System.Security.Principal.NTAccount")).ToString() + " " + ((RegistryAccessRights)ace.AccessMask).ToString().ToString() + " " + ace.AceFlags.ToString());
+                        LogMessage("CanonicalizeDacl", "Added NonInherited Implicit Deny Ace,         " + (ace.AceType == AceType.AccessAllowed ? "Allow" : " Deny") + ": " + ace.SecurityIdentifier.Translate(Type.GetType("System.Security.Principal.NTAccount")).ToString() + " " + ((RegistryAccessRights)ace.AccessMask).ToString().ToString() + " " + ace.AceFlags.ToString());
                     }
                     catch (IdentityNotMappedException ex1)
                     {
@@ -1355,7 +1354,7 @@ namespace ASCOM.Utilities
                         LogMessage("CanonicalizeDacl", "Adding NonInherited Implicit Deny Object Ace");
                         newDacl.InsertAce(aceIndex, ace);
                         aceIndex += 1;
-                        LogMessage("CanonicalizeDacl", "Added NonInherited Implicit Deny Object Ace,  " + Interaction.IIf(ace.AceType == AceType.AccessAllowed, "Allow", " Deny").ToString() + ": " + ace.SecurityIdentifier.Translate(Type.GetType("System.Security.Principal.NTAccount")).ToString() + " " + ((RegistryAccessRights)ace.AccessMask).ToString().ToString() + " " + ace.AceFlags.ToString());
+                        LogMessage("CanonicalizeDacl", "Added NonInherited Implicit Deny Object Ace,  " + (ace.AceType == AceType.AccessAllowed ? "Allow" : " Deny") + ": " + ace.SecurityIdentifier.Translate(Type.GetType("System.Security.Principal.NTAccount")).ToString() + " " + ((RegistryAccessRights)ace.AccessMask).ToString().ToString() + " " + ace.AceFlags.ToString());
                     }
                     catch (IdentityNotMappedException ex1)
                     {
@@ -1371,7 +1370,7 @@ namespace ASCOM.Utilities
                         LogMessage("CanonicalizeDacl", "Adding NonInherited Implicit Allow Ace");
                         newDacl.InsertAce(aceIndex, ace);
                         aceIndex += 1;
-                        LogMessage("CanonicalizeDacl", "Added NonInherited Implicit Allow Ace,        " + Interaction.IIf(ace.AceType == AceType.AccessAllowed, "Allow", " Deny").ToString() + ": " + ace.SecurityIdentifier.Translate(Type.GetType("System.Security.Principal.NTAccount")).ToString() + " " + ((RegistryAccessRights)ace.AccessMask).ToString().ToString() + " " + ace.AceFlags.ToString());
+                        LogMessage("CanonicalizeDacl", "Added NonInherited Implicit Allow Ace,        " + (ace.AceType == AceType.AccessAllowed ? "Allow" : " Deny") + ": " + ace.SecurityIdentifier.Translate(Type.GetType("System.Security.Principal.NTAccount")).ToString() + " " + ((RegistryAccessRights)ace.AccessMask).ToString().ToString() + " " + ace.AceFlags.ToString());
                     }
                     catch (IdentityNotMappedException ex1)
                     {
@@ -1387,7 +1386,7 @@ namespace ASCOM.Utilities
                         LogMessage("CanonicalizeDacl", "Adding NonInherited Implicit Allow Object Ace");
                         newDacl.InsertAce(aceIndex, ace);
                         aceIndex += 1;
-                        LogMessage("CanonicalizeDacl", "Added NonInherited Implicit Allow Object Ace, " + Interaction.IIf(ace.AceType == AceType.AccessAllowed, "Allow", " Deny").ToString() + ": " + ace.SecurityIdentifier.Translate(Type.GetType("System.Security.Principal.NTAccount")).ToString() + " " + ((RegistryAccessRights)ace.AccessMask).ToString().ToString() + " " + ace.AceFlags.ToString());
+                        LogMessage("CanonicalizeDacl", "Added NonInherited Implicit Allow Object Ace, " + (ace.AceType == AceType.AccessAllowed ? "Allow" : " Deny") + ": " + ace.SecurityIdentifier.Translate(Type.GetType("System.Security.Principal.NTAccount")).ToString() + " " + ((RegistryAccessRights)ace.AccessMask).ToString().ToString() + " " + ace.AceFlags.ToString());
                     }
                     catch (IdentityNotMappedException ex1)
                     {
@@ -1403,7 +1402,7 @@ namespace ASCOM.Utilities
                         LogMessage("CanonicalizeDacl", "Adding Inherited Ace");
                         newDacl.InsertAce(aceIndex, ace);
                         aceIndex += 1;
-                        LogMessage("CanonicalizeDacl", "Added Inherited Ace,                 " + Interaction.IIf(ace.AceType == AceType.AccessAllowed, "Allow", " Deny").ToString() + ": " + ace.SecurityIdentifier.Translate(Type.GetType("System.Security.Principal.NTAccount")).ToString() + " " + ((RegistryAccessRights)ace.AccessMask).ToString().ToString() + " " + ace.AceFlags.ToString());
+                        LogMessage("CanonicalizeDacl", "Added Inherited Ace,                 " + (ace.AceType == AceType.AccessAllowed ? "Allow" : " Deny") + ": " + ace.SecurityIdentifier.Translate(Type.GetType("System.Security.Principal.NTAccount")).ToString() + " " + ((RegistryAccessRights)ace.AccessMask).ToString().ToString() + " " + ace.AceFlags.ToString());
                     }
                     catch (IdentityNotMappedException ex1)
                     {
@@ -1637,10 +1636,10 @@ namespace ASCOM.Utilities
                     return PointerToRegistryKey((IntPtr)subKeyHandle, writeable, true, options); // The returned key owns the handle, so closing or finalising the key releases it
 
                 case 2: // Key not found so return nothing
-                    throw new ProfilePersistenceException("Cannot open key " + keyName + " as it does not exist - Result: 0x" + Conversion.Hex(result)); // Some other error so throw an error
+                    throw new ProfilePersistenceException("Cannot open key " + keyName + " as it does not exist - Result: 0x" + result.ToString("X")); // Some other error so throw an error
 
                 default:
-                    throw new ProfilePersistenceException("OpenSubKey: Exception encountered opening key - Result: 0x" + Conversion.Hex(result));
+                    throw new ProfilePersistenceException("OpenSubKey: Exception encountered opening key - Result: 0x" + result.ToString("X"));
             }
         }
 
