@@ -19,8 +19,9 @@ namespace ASCOM.DriverAccess
         MemberFactory memberFactory;
         private bool disposedValue = false;        // To detect redundant calls
         private string deviceType;
-        private bool connecting; // Flag used when emulating the Connect / Disconnect methods
-        Exception connectException = null; // Placeholder for any exception generated when emulating asynchronous connection / disconnection on a Platform 6 or earlier device
+        private readonly object legacyOperationLock = new object();
+        private Task<Exception> legacyOperationTask;
+        private const int LegacyOperationWaitMilliseconds = 2000;
 
         #region AscomDriver Constructors and Dispose
 
@@ -73,6 +74,17 @@ namespace ASCOM.DriverAccess
             {
                 if (disposing)
                 {
+                    Task<Exception> operationTask;
+                    lock (legacyOperationLock)
+                    {
+                        operationTask = legacyOperationTask;
+                    }
+
+                    if (operationTask != null)
+                    {
+                        operationTask.Wait();
+                    }
+
                     if (memberFactory != null)
                     {
                         memberFactory.Dispose();
@@ -313,39 +325,40 @@ namespace ASCOM.DriverAccess
             // Platform 6 or earlier so emulate the capability
             TL.LogMessage("Connect", "Emulating Connect command for Platform 6 driver");
 
-            // Set Connecting to true and clear any previous exception
-            connecting = true;
-            connectException = null;
-
-            // Run a task to set the Connected property to True
-            Task connectingTask = Task.Factory.StartNew(() =>
+            // Wait for any previous Connect or Disconnect method to complete before starting a new one
+            lock (legacyOperationLock)
             {
-                // Ensure that no exceptions can escape
-                try
+                // Check whether a legacy connect or disconnect operation is already in progress
+                if (legacyOperationTask != null && !legacyOperationTask.IsCompleted) // A legacy connect or disconnect operation is already in progress
                 {
-                    // Set Connected True
-                    TL.LogMessage("Connect", "About to set Connected True");
-                    Connected = true;
-                    TL.LogMessage("Connect", "Connected Set True OK");
+                    TL.LogMessage("Connect", $"A legacy connect or disconnect operation is already in progress; waiting up to {LegacyOperationWaitMilliseconds / 1000:0.0} seconds");
+                    if (!legacyOperationTask.Wait(LegacyOperationWaitMilliseconds))
+                    {
+                        TL.LogMessage("Connect", $"The legacy connect or disconnect operation did not complete within {LegacyOperationWaitMilliseconds / 1000:0.0} seconds");
+                        return;
+                    }
+                }
 
-                    // Update the interface version in case it changed when the device was connected
-                    try { interfaceVersion = this.InterfaceVersion; } // Get the interface version
-                    catch { interfaceVersion = 1; } // The method failed so assume that the driver has a version 1 interface where the InterfaceVersion method is not implemented
-                    TL.LogMessage("Connect", $"Post-connect interface version: {DriverInterfaceVersion}");
-                }
-                catch (Exception ex)
+                legacyOperationTask = Task<Exception>.Factory.StartNew(() =>
                 {
-                    // Something went wrong so log the issue and save the exception
-                    TL.LogMessage("Connect", $"Connected threw an exception: {ex.Message}");
-                    connectException = ex;
-                }
-                // Ensure that Connecting is always set False at the end of the task
-                finally
-                {
-                    TL.LogMessage("Connect", "Setting Connecting to False");
-                    connecting = false;
-                }
-            });
+                    try
+                    {
+                        TL.LogMessage("Connect", "About to set Connected True");
+                        Connected = true;
+                        TL.LogMessage("Connect", "Connected Set True OK");
+
+                        try { interfaceVersion = this.InterfaceVersion; }
+                        catch { interfaceVersion = 1; }
+                        TL.LogMessage("Connect", $"Post-connect interface version: {DriverInterfaceVersion}");
+                        return null;
+                    }
+                    catch (Exception ex)
+                    {
+                        TL.LogMessage("Connect", $"Connected threw an exception: {ex.Message}");
+                        return ex;
+                    }
+                });
+            }
         }
 
         /// <summary>
@@ -409,15 +422,26 @@ namespace ASCOM.DriverAccess
                 }
 
                 // Platform 6 or earlier device
-                // If Connected or disconnected threw an exception, throw this to the client
-                if (!(connectException is null))
+                Task<Exception> operationTask;
+                lock (legacyOperationLock)
                 {
-                    TL.LogMessage("Connecting Get", $"Throwing exception from Connected to the client: {connectException.Message}\r\n{connectException}");
-                    throw connectException;
+                    operationTask = legacyOperationTask;
                 }
 
-                // No exception so return emulated state
-                return connecting;
+                if (operationTask == null)
+                    return false;
+
+                if (!operationTask.IsCompleted)
+                    return true;
+
+                Exception operationException = operationTask.Result;
+                if (operationException != null)
+                {
+                    TL.LogMessage("Connecting Get", $"Throwing exception from Connected to the client: {operationException.Message}\r\n{operationException}");
+                    throw operationException;
+                }
+
+                return false;
             }
         }
 
@@ -505,34 +529,34 @@ namespace ASCOM.DriverAccess
 
             // Platform 6 or earlier so emulate the capability
             TL.LogMessage("Disconnect", "Emulating Disconnect command for Platform 6 driver");
-            // Set Connecting to true and clear any previous exception
-            connecting = true;
-            connectException = null;
-
-            // Run a task to set the Connected property to False
-            Task disConnectingTask = Task.Factory.StartNew(() =>
+            lock (legacyOperationLock)
             {
-                // Ensure that no exceptions can escape
-                try
+                if (legacyOperationTask != null && !legacyOperationTask.IsCompleted)
                 {
-                    // Set Connected False
-                    TL.LogMessage("Disconnect", "About to set Connected False");
-                    Connected = false;
-                    TL.LogMessage("Disconnect", "Connected Set False OK");
+                    TL.LogMessage("Disconnect", "A legacy connect or disconnect operation is already in progress; waiting up to 2 seconds");
+                    if (!legacyOperationTask.Wait(LegacyOperationWaitMilliseconds))
+                    {
+                        TL.LogMessage("Disconnect", "The legacy connect or disconnect operation did not complete within 2 seconds");
+                        return;
+                    }
                 }
-                catch (Exception ex)
+
+                legacyOperationTask = Task<Exception>.Factory.StartNew(() =>
                 {
-                    // Something went wrong so save the exception
-                    TL.LogMessage("Disconnect", $"Connected threw an exception: {ex.Message}");
-                    connectException = ex;
-                }
-                // Ensure that Connecting is always set False at the end of the task
-                finally
-                {
-                    TL.LogMessage("Disconnect", "Setting Connecting to False");
-                    connecting = false;
-                }
-            });
+                    try
+                    {
+                        TL.LogMessage("Disconnect", "About to set Connected False");
+                        Connected = false;
+                        TL.LogMessage("Disconnect", "Connected Set False OK");
+                        return null;
+                    }
+                    catch (Exception ex)
+                    {
+                        TL.LogMessage("Disconnect", $"Connected threw an exception: {ex.Message}");
+                        return ex;
+                    }
+                });
+            }
         }
 
         /// <summary>
